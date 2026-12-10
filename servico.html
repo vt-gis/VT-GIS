@@ -22,7 +22,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
   <link rel="stylesheet" href="css/style.css?v=14">
-  <link rel="stylesheet" href="css/servico.css?v=34">
+  <link rel="stylesheet" href="css/servico.css?v=37">
   <script src="js/auth.js?v=1"></script>
   <script>VTAuth.requireAuth();</script>
 </head>
@@ -66,6 +66,10 @@
         <button type="button" class="servico-rail__item" data-section="limites" title="Limites">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3l7 4v10l-7 4-7-4V7z"/></svg>
           <span>Limites</span>
+        </button>
+        <button type="button" class="servico-rail__item" data-section="ambiental" title="Ambiental">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5 19l7-7"/></svg>
+          <span>Ambiental</span>
         </button>
         <button type="button" class="servico-rail__item" data-section="entregas" title="Entregas">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 7h16v10H4z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 11h16M8 7V5h8v2"/></svg>
@@ -283,6 +287,145 @@
             </div>
           </details>
         </div>
+        <div class="servico-accordions" id="section-ambiental" hidden>
+          <details class="servico-accordion servico-accordion--env" open>
+            <summary class="servico-accordion__head">
+              <span class="servico-accordion__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3l7 4v10l-7 4-7-4V7z"/></svg>
+              </span>
+              <span>Imóvel analisado</span>
+              <span class="servico-accordion__chev" aria-hidden="true"></span>
+            </summary>
+            <div class="servico-accordion__body">
+              <div id="env-perimeter-empty" class="env-empty">
+                <p class="env-empty__title">Defina o polígono do imóvel</p>
+                <p class="env-empty__desc">Desenhe no mapa, importe o levantamento (SHP, DWG, DXF, KML, KMZ) ou cole o memorial descritivo da matrícula. O perímetro também aparece em Limites.</p>
+              </div>
+              <div id="env-perimeter-wrap" class="env-perimeter" hidden>
+                <div class="env-perimeter__row">
+                  <select id="env-perimeter-select" class="env-select" aria-label="Perímetro analisado"></select>
+                  <button type="button" id="env-perimeter-zoom" class="perimeter-item__zoom" title="Zoom no imóvel" aria-label="Zoom no imóvel">
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                  </button>
+                </div>
+                <span id="env-perimeter-meta" class="env-perimeter__meta"></span>
+              </div>
+              <div class="env-per-actions">
+                <button type="button" id="env-per-draw" class="env-chip-btn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 7l7-2 3 7-6 6-6-5z"/></svg>
+                  Desenhar
+                </button>
+                <button type="button" id="env-per-import" class="env-chip-btn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 18v2h16v-2"/></svg>
+                  Levantamento
+                </button>
+                <button type="button" id="env-per-memorial" class="env-chip-btn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v16H7z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+                  Matrícula
+                </button>
+                <button type="button" id="env-per-kml" class="env-chip-btn" title="KML do imóvel para DASA, SARPAS, Google Earth ou SIGEF">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 20h14"/></svg>
+                  KML
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <details class="servico-accordion servico-accordion--env" open>
+            <summary class="servico-accordion__head">
+              <span class="servico-accordion__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 4l8 4.5-8 4.5-8-4.5z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 12l8 4.5 8-4.5"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 16l8 4.5 8-4.5"/></svg>
+              </span>
+              <span>Camadas ambientais</span>
+              <span class="servico-accordion__chev" aria-hidden="true"></span>
+            </summary>
+            <div class="servico-accordion__body">
+              <div class="env-layers-top">
+                <span id="env-proxy-chip" class="env-proxy-chip"></span>
+                <button type="button" id="env-layers-off" class="env-link-btn">Desligar todas</button>
+              </div>
+              <div id="env-layer-groups" class="env-groups"></div>
+              <p class="env-note">Clique no mapa para consultar os atributos das camadas ligadas.</p>
+            </div>
+          </details>
+
+          <details class="servico-accordion servico-accordion--env" open>
+            <summary class="servico-accordion__head">
+              <span class="servico-accordion__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 14c2-2 4-2 6 0s4 2 6 0 3-1 4-1"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 9c2-2 4-2 6 0s4 2 6 0 3-1 4-1"/></svg>
+              </span>
+              <span>APP — Código Florestal</span>
+              <span class="servico-accordion__chev" aria-hidden="true"></span>
+            </summary>
+            <div class="servico-accordion__body">
+              <label class="entregas-field">
+                <span class="entregas-field__label">Cursos d'água (largura do leito regular)</span>
+                <select id="env-app-river" class="entregas-field__control"></select>
+              </label>
+              <label class="entregas-field">
+                <span class="entregas-field__label">Lagos e lagoas naturais</span>
+                <select id="env-app-lake" class="entregas-field__control"></select>
+              </label>
+              <label class="envp-check env-app-temp"><input type="checkbox" id="env-app-temp" checked> Incluir cursos d'água intermitentes (regime temporário)</label>
+              <p class="env-note">Nascentes e olhos d'água: raio de 50 m (art. 4º, IV). Cursos intermitentes geram APP (art. 4º, I); efêmeros não — confirme em campo.</p>
+              <button type="button" id="env-app-run" class="sigef-search__btn" disabled>Calcular APP do imóvel</button>
+              <div id="env-app-result" class="env-app-result" hidden></div>
+            </div>
+          </details>
+
+          <details class="servico-accordion servico-accordion--env" open>
+            <summary class="servico-accordion__head">
+              <span class="servico-accordion__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M9 12l2 2 4-4"/></svg>
+              </span>
+              <span>Análise de restrições</span>
+              <span class="servico-accordion__chev" aria-hidden="true"></span>
+            </summary>
+            <div class="servico-accordion__body">
+              <p class="sigef-search__desc">Cruza o imóvel com todas as camadas analisáveis (UCs e entorno, APP, embargos, terras indígenas, quilombolas, patrimônio, CAR, mineração…) e calcula a APP.</p>
+              <button type="button" id="env-run" class="draw-tools-btn" disabled>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                Analisar restrições
+              </button>
+              <div id="env-results" class="env-results" hidden></div>
+              <div class="env-export-row">
+                <button type="button" id="env-report" class="env-chip-btn" disabled>Relatório (PDF)</button>
+                <button type="button" id="env-export" class="env-chip-btn" disabled>Exportar GeoJSON</button>
+              </div>
+            </div>
+          </details>
+
+          <details class="servico-accordion servico-accordion--env">
+            <summary class="servico-accordion__head">
+              <span class="servico-accordion__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/></svg>
+              </span>
+              <span>Fontes e conexão</span>
+              <span class="servico-accordion__chev" aria-hidden="true"></span>
+            </summary>
+            <div class="servico-accordion__body">
+              <p class="env-note">IBAMA, ICMBio, MMA, FUNAI, INCRA, IPHAN, ANM, SICAR e SGB/CPRM são consultados direto do navegador; DECEA (GeoAISWEB) e IMA/SC passam pelo proxy local. O GeoServer do IMA/SC não libera acesso direto: as camadas dele aparecem no mapa, mas a análise vetorial passa por um proxy — já incluído no servidor local (<code>iniciar.bat</code>).</p>
+              <label class="entregas-field">
+                <span class="entregas-field__label">Proxy online (opcional, para o site publicado)</span>
+                <input type="url" id="env-proxy-url" class="entregas-field__control" placeholder="https://vt-proxy.seu-usuario.workers.dev">
+              </label>
+              <button type="button" id="env-proxy-save" class="env-chip-btn">Salvar proxy</button>
+              <p id="env-proxy-status" class="env-note" hidden></p>
+              <div class="env-links">
+                <a href="https://geoseuc.ima.sc.gov.br/#/" target="_blank" rel="noopener">GeoSEUC — IMA/SC ↗</a>
+                <a href="https://app.onr.org.br/mapa" target="_blank" rel="noopener">Mapa do Registro de Imóveis — ONR ↗</a>
+                <a href="https://pamgia.ibama.gov.br/" target="_blank" rel="noopener">PAMGIA — IBAMA ↗</a>
+                <a href="https://www.snirh.gov.br/" target="_blank" rel="noopener">SNIRH — ANA ↗</a>
+                <a href="https://www.car.gov.br/publico/imoveis/index" target="_blank" rel="noopener">Consulta pública do CAR ↗</a>
+                <a href="https://geoportal.sgb.gov.br/" target="_blank" rel="noopener">GeoSGB — Serviço Geológico do Brasil ↗</a>
+                <a href="https://geoaisweb.decea.mil.br/" target="_blank" rel="noopener">GeoAISWEB — DECEA/ICA ↗</a>
+                <a href="https://dasa.decea.mil.br/" target="_blank" rel="noopener">DASA — análise de espaço aéreo para drones ↗</a>
+                <a href="https://sarpas.decea.mil.br/" target="_blank" rel="noopener">SARPAS — solicitação de voo de drone ↗</a>
+                <a href="https://sistemas.anac.gov.br/sisant" target="_blank" rel="noopener">SISANT — cadastro de drones (ANAC) ↗</a>
+              </div>
+            </div>
+          </details>
+        </div>
         <div class="servico-accordions" id="section-entregas" hidden>
           <details class="servico-accordion servico-accordion--entregas servico-accordion--carimbo" open>
             <summary class="servico-accordion__head">
@@ -323,6 +466,43 @@
                   <button type="button" class="entregas-link" id="entregas-go-limites">Limites</button>.
                 </p>
               </div>
+            </div>
+          </details>
+
+          <details class="servico-accordion servico-accordion--entregas" id="envp-root">
+            <summary class="servico-accordion__head">
+              <span class="servico-accordion__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5 19l7-7"/></svg>
+              </span>
+              <span class="servico-accordion__label">Plantas ambientais (VT Ambiental)</span>
+              <span id="entregas-badge-plantas-amb" class="entregas-badge" hidden>0</span>
+              <span class="servico-accordion__chev" aria-hidden="true"></span>
+            </summary>
+            <div class="servico-accordion__body">
+              <p class="sigef-search__desc">Pranchas com imagem de satélite, grade UTM, mapa de situação, legenda, norte, escala e rodapé técnico (empresa, responsável e logos do carimbo acima).</p>
+              <label class="entregas-field">
+                <span class="entregas-field__label">Imóvel</span>
+                <select id="envp-perimeter" class="entregas-field__control"></select>
+              </label>
+              <span class="entregas-field__label">Plantas</span>
+              <div id="envp-themes" class="envp-themes"></div>
+              <div class="envp-row">
+                <label class="entregas-field">
+                  <span class="entregas-field__label">Formato</span>
+                  <select id="envp-format" class="entregas-field__control">
+                    <option value="a3">A3 paisagem</option>
+                    <option value="a4">A4 paisagem</option>
+                  </select>
+                </label>
+                <label class="envp-check"><input type="checkbox" id="envp-labels" checked> Rotular vértices</label>
+              </div>
+              <label class="entregas-field">
+                <span class="entregas-field__label">Base cartográfica (complemento)</span>
+                <input type="text" id="envp-base" class="entregas-field__control" placeholder="Ex.: Levantamento topográfico próprio">
+              </label>
+              <button type="button" id="envp-generate" class="draw-tools-btn">Gerar plantas</button>
+              <div id="envp-status" class="sigef-search__status" hidden></div>
+              <div id="envp-results" class="envp-results" hidden></div>
             </div>
           </details>
 
@@ -857,11 +1037,43 @@
     </div>
   </div>
 
+  <div id="env-memorial-modal" class="env-modal" hidden role="dialog" aria-modal="true" aria-labelledby="env-memorial-title">
+    <div class="env-modal__box">
+      <div class="env-modal__head">
+        <h2 id="env-memorial-title">Perímetro a partir da matrícula / memorial</h2>
+        <button type="button" id="env-memorial-cancel" class="env-modal__close" aria-label="Fechar">&times;</button>
+      </div>
+      <p class="env-note">Cole o texto do memorial descritivo (matrícula, certidão ou memorial SIGEF). São reconhecidas coordenadas UTM (E/N) e geográficas (Long/Lat em graus, minutos e segundos ou decimais).</p>
+      <textarea id="env-memorial-text" class="env-memorial__text" rows="10" placeholder="… vértice M-0001, de coordenadas N 6.952.123,45 m e E 734.567,89 m; deste, segue …"></textarea>
+      <div class="env-memorial__row">
+        <label class="entregas-field env-memorial__crs">
+          <span class="entregas-field__label">Sistema de coordenadas</span>
+          <select id="env-memorial-crs" class="entregas-field__control">
+            <option value="auto">Detectar automaticamente</option>
+            <option value="EPSG:31982">UTM 22S — SIRGAS 2000 (SC)</option>
+            <option value="EPSG:31983">UTM 23S — SIRGAS 2000</option>
+            <option value="EPSG:31984">UTM 24S — SIRGAS 2000</option>
+            <option value="geo">Geográficas — SIRGAS 2000</option>
+          </select>
+        </label>
+        <label class="env-chip-btn env-memorial__file">
+          <input type="file" id="env-memorial-file" accept=".txt,.csv" hidden>
+          Abrir .txt
+        </label>
+      </div>
+      <p id="env-memorial-status" class="env-memorial__status"></p>
+      <div class="env-modal__actions">
+        <button type="button" id="env-memorial-preview" class="btn btn--ghost">Pré-visualizar</button>
+        <button type="button" id="env-memorial-ok" class="btn btn--primary">Criar perímetro</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
           crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js"></script>
-  <script src="js/store.js?v=8"></script>
+  <script src="js/store.js?v=9"></script>
   <script src="js/crs.js?v=2"></script>
   <script src="js/tools.js?v=2"></script>
   <script src="js/draw-tools.js?v=16"></script>
@@ -875,8 +1087,13 @@
   <script src="https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.min.js"></script>
   <script src="js/perimeter-import.js?v=2"></script>
   <script src="js/memorial-tool.js?v=3"></script>
-  <script src="js/servico-map.js?v=16"></script>
-  <script src="js/servico.js?v=26"></script>
+  <script src="js/servico-map.js?v=17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+  <script src="js/env-layers.js?v=5"></script>
+  <script src="js/env-analysis.js?v=2"></script>
+  <script src="js/env-module.js?v=5"></script>
+  <script src="js/env-pranchas.js?v=6"></script>
+  <script src="js/servico.js?v=29"></script>
   <script>
     document.getElementById("btn-logout").addEventListener("click", function () {
       VTAuth.logout();

@@ -202,8 +202,8 @@
     redirectIfAuthenticated: function () {
       if (!auth.isAuthenticated()) return;
       var params = new URLSearchParams(window.location.search);
-      var target = params.get("return") || "index.html";
-      if (target.indexOf("login.html") !== -1) target = "index.html";
+      var target = params.get("return") || "dashboard.html";
+      if (target.indexOf("login.html") !== -1) target = "dashboard.html";
       window.location.replace(appBase() + target);
     },
   };

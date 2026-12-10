@@ -217,6 +217,24 @@
       save(data);
     },
 
+    getServiceEnv: function (serviceId) {
+      var service = load().services.find(function (s) {
+        return s.id === serviceId;
+      });
+      return service && service.env ? service.env : null;
+    },
+
+    updateServiceEnv: function (serviceId, env) {
+      var data = load();
+      var service = data.services.find(function (s) {
+        return s.id === serviceId;
+      });
+      if (!service) return null;
+      service.env = env;
+      save(data);
+      return service.env;
+    },
+
     getDocuments: function (serviceId) {
       var service = load().services.find(function (s) {
         return s.id === serviceId;

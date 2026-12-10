@@ -527,6 +527,12 @@
     stopMapTools: stopMapTools,
     stopTopoTools: stopTopoTools,
     stopAllTools: stopAllTools,
+    isBusy: function () {
+      return !!(
+        (mapTools && mapTools.activeMode && mapTools.activeMode()) ||
+        (drawTools && drawTools.activeMode && drawTools.activeMode())
+      );
+    },
     showContourBar: function () {
       if (contourApi && contourApi.showBar) contourApi.showBar();
     },

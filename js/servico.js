@@ -14,6 +14,10 @@
       title: "Limites",
       desc: "Perímetros do imóvel (glebas/parcelas). Cada um tem seu nome, seus vértices e sua área.",
     },
+    ambiental: {
+      title: "Ambiental",
+      desc: "Restrições ambientais do imóvel: APP, Unidades de Conservação, embargos e demais camadas oficiais.",
+    },
     entregas: {
       title: "Entregas",
       desc: "Plantas, memoriais, cartas e exportações do serviço.",
@@ -39,7 +43,11 @@
     if (!service) {
       var list = sortedServices(store);
       if (list.length) {
-        window.location.replace("servico.html?id=" + encodeURIComponent(list[list.length - 1].id));
+        var secao = new URLSearchParams(window.location.search).get("secao");
+        window.location.replace(
+          "servico.html?id=" + encodeURIComponent(list[list.length - 1].id) +
+            (secao ? "&secao=" + encodeURIComponent(secao) : "")
+        );
       } else {
         window.location.replace("index.html");
       }
@@ -87,6 +95,9 @@
     }
 
     var refreshEntregasState = null;
+    var envModule = null;
+    var envPlantas = null;
+    var limitesApi = null;
 
     function showSection(sectionId) {
       var info = SECTIONS[sectionId] || SECTIONS.dados;
@@ -104,6 +115,13 @@
 
       if (sectionId === "entregas" && refreshEntregasState) {
         refreshEntregasState();
+      }
+      if (sectionId === "entregas" && envPlantas) {
+        envPlantas.refresh();
+      }
+
+      if (sectionId === "ambiental" && envModule && envModule.onShow) {
+        envModule.onShow();
       }
     }
 
@@ -192,13 +210,13 @@
         var name = window.prompt("Nome do perímetro:", defaultName);
         if (name === null) return;
 
-        store.addPerimeter(serviceRef.id, {
+        var added = store.addPerimeter(serviceRef.id, {
           name: name.trim() || defaultName,
           geometry: geometry,
           visible: true,
         });
         serviceRef.geometry = store.getServiceById(serviceRef.id).geometry;
-        renderList();
+        renderList(added ? added.id : null);
         mapApi.fitGeometry(geometry);
       }
 
@@ -237,7 +255,13 @@
         });
       }
 
-      function renderList() {
+      function notifyPerimetersChanged(addedId) {
+        document.dispatchEvent(
+          new CustomEvent("vt:perimeters-changed", { detail: { addedId: addedId || null } })
+        );
+      }
+
+      function renderList(addedId) {
         var perimeters = store.getPerimeters(serviceRef.id);
         if (!perimeters.length) {
           emptyEl.hidden = false;
@@ -245,6 +269,7 @@
           listEl.innerHTML = "";
           renderPerimetersOnMap();
           if (refreshEntregasState) refreshEntregasState();
+          notifyPerimetersChanged(addedId);
           return;
         }
 
@@ -304,6 +329,7 @@
 
         renderPerimetersOnMap();
         if (refreshEntregasState) refreshEntregasState();
+        notifyPerimetersChanged(addedId);
       }
 
       function defaultPerimeterName() {
@@ -405,6 +431,14 @@
       }
 
       renderList();
+
+      return {
+        startDraw: startDrawPerimeter,
+        startImport: startImportPerimeter,
+        addGeometry: function (geometry, suggestedName) {
+          savePerimeter(geometry, suggestedName);
+        },
+      };
     }
 
     function initCarimboConfigModal() {
@@ -1673,7 +1707,7 @@
     initDocuments(service.id);
     initDrawToolsBar();
     initContourToolsBar();
-    initLimitesPerimeters(service);
+    limitesApi = initLimitesPerimeters(service);
     initEntregas(service);
 
     railItems.forEach(function (btn) {
@@ -1712,7 +1746,28 @@
       getPerimeters: function () {
         return store.getPerimeters(service.id);
       },
+      startDrawPerimeter: function () {
+        if (limitesApi) limitesApi.startDraw();
+      },
+      startImportPerimeter: function () {
+        if (limitesApi) limitesApi.startImport();
+      },
+      addPerimeterGeometry: function (geometry, suggestedName) {
+        if (limitesApi) limitesApi.addGeometry(geometry, suggestedName);
+      },
     };
+
+    if (global.VTEnvModule) {
+      envModule = global.VTEnvModule.init({ serviceId: service.id });
+    }
+    if (global.VTEnvPranchas) {
+      envPlantas = global.VTEnvPranchas.initUI(service.id);
+    }
+
+    var initialSection = new URLSearchParams(window.location.search).get("secao");
+    if (initialSection && SECTIONS[initialSection]) {
+      showSection(initialSection);
+    }
   }
 
   if (document.readyState === "loading") {

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base id="app-base" href="/">
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      var base = "/";
+      if (path.indexOf("/VT-GIS") === 0) {
+        base = "/VT-GIS/";
+      } else if (path.lastIndexOf("/") >= 0) {
+        base = path.substring(0, path.lastIndexOf("/") + 1);
+      }
+      document.getElementById("app-base").href = base;
+    })();
+  </script>
+  <title>Portal VT — Dashboard</title>
+  <link rel="icon" href="assets/logo.png?v=2" type="image/png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="">
+  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/dashboard.css?v=4">
+  <script src="js/auth.js?v=2"></script>
+  <script>VTAuth.requireAuth();</script>
+</head>
+<body class="dashboard-page">
+  <aside class="dash-sidebar" aria-label="Menu principal">
+    <div class="dash-sidebar__brand">
+      <img src="assets/logo.png?v=2" alt="" class="dash-sidebar__logo" width="36" height="36">
+      <div>
+        <strong class="dash-sidebar__title">Portal VT</strong>
+        <span class="dash-sidebar__subtitle">Inteligência Territorial</span>
+      </div>
+    </div>
+
+    <nav class="dash-nav">
+      <a href="dashboard.html" class="dash-nav__item is-active" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"/></svg>
+        Dashboard
+      </a>
+      <span class="dash-nav__item dash-nav__item--disabled">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 20V8l8-4 8 4v12H4z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M9 20v-6h6v6"/></svg>
+        Imóveis
+      </span>
+      <a href="index.html" class="dash-nav__item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10z"/><circle cx="12" cy="11" r="2" fill="currentColor" stroke="none"/></svg>
+        Mapa
+      </a>
+      <a href="index.html" class="dash-nav__item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M8 6h8v12H8z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 8h2M6 12h2M6 16h2"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M14 6h4v12h-4"/></svg>
+        Serviços
+      </a>
+      <span class="dash-nav__item dash-nav__item--disabled">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M16 11a4 4 0 1 0-8 0"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>
+        Clientes
+      </span>
+      <span class="dash-nav__item dash-nav__item--disabled">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M6 4h9l3 3v13H6z"/><path d="M15 4v4h4"/></svg>
+        Documentos
+      </span>
+      <span class="dash-nav__item dash-nav__item--disabled">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 19V5"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 19h16"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M8 15l3-4 3 2 4-6"/></svg>
+        Análises
+      </span>
+      <span class="dash-nav__item dash-nav__item--disabled">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M8 6h8v12H8z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 8h2M6 12h2M6 16h2"/></svg>
+        Relatórios
+      </span>
+      <span class="dash-nav__item dash-nav__item--disabled dash-nav__item--admin">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M19.4 15a7.8 7.8 0 0 0 .1-6l1.6-1-1.4-2.4-1.9.6a8 8 0 0 0-5.2-3l-.3-2H9.7l-.3 2a8 8 0 0 0-5.2 3l-1.9-.6L.9 8l1.6 1a7.8 7.8 0 0 0 .1 6L.9 16l1.4 2.4 1.9-.6a8 8 0 0 0 5.2 3l.3 2h2.6l.3-2a8 8 0 0 0 5.2-3l1.9.6 1.4-2.4-1.6-1z"/></svg>
+        Administração
+        <svg class="dash-nav__chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 9l6 6 6-6"/></svg>
+      </span>
+    </nav>
+
+    <div class="dash-nav__section">
+      <span class="dash-nav__section-title">Módulos VT</span>
+      <a href="index.html" class="dash-nav__item dash-nav__item--module">
+        <span class="dash-nav__module-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 20l4-9 5 3 6-8"/></svg>
+        </span>
+        VT Topográfico
+      </a>
+      <a href="servico.html?secao=ambiental" class="dash-nav__item dash-nav__item--module">
+        <span class="dash-nav__module-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 22c4-4 8-7.5 8-12a8 8 0 1 0-16 0c0 4.5 4 8 8 12z"/></svg>
+        </span>
+        VT Ambiental
+      </a>
+      <span class="dash-nav__item dash-nav__item--disabled dash-nav__item--module">
+        <span class="dash-nav__module-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 20l8-16 8 16H4z"/></svg>
+        </span>
+        VT Registral &amp; Fundiário
+      </span>
+      <span class="dash-nav__item dash-nav__item--disabled dash-nav__item--module">
+        <span class="dash-nav__module-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 20V8l8-4 8 4v12H4z"/></svg>
+        </span>
+        VT Urbanístico
+      </span>
+      <span class="dash-nav__item dash-nav__item--disabled dash-nav__item--module">
+        <span class="dash-nav__module-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 4h12v16H6z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M9 8h6M9 12h6"/></svg>
+        </span>
+        VT Due Diligence
+      </span>
+    </div>
+  </aside>
+
+  <div class="dash-shell">
+    <header class="dash-topbar">
+      <div class="dash-topbar__head">
+        <h1 class="dash-topbar__title">Dashboard Geral</h1>
+        <p class="dash-topbar__desc">Visão estratégica da operação VT.</p>
+      </div>
+      <div class="dash-topbar__meta">
+        <span id="dash-date" class="dash-topbar__date"></span>
+        <button type="button" id="btn-logout" class="header__logout">Sair</button>
+      </div>
+    </header>
+
+    <main class="dash-content">
+      <section class="dash-kpis" aria-label="Indicadores principais">
+        <article class="dash-kpi">
+          <span class="dash-kpi__icon dash-kpi__icon--imoveis" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"/></svg>
+          </span>
+          <div class="dash-kpi__body">
+            <span class="dash-kpi__label">Imóveis cadastrados</span>
+            <strong id="kpi-imoveis" class="dash-kpi__value">0</strong>
+          </div>
+        </article>
+        <article class="dash-kpi">
+          <span class="dash-kpi__icon dash-kpi__icon--servicos" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8 6h8v12H8z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 8h2M6 12h2M6 16h2"/></svg>
+          </span>
+          <div class="dash-kpi__body">
+            <span class="dash-kpi__label">Serviços ativos</span>
+            <strong id="kpi-servicos" class="dash-kpi__value">0</strong>
+          </div>
+        </article>
+        <article class="dash-kpi">
+          <span class="dash-kpi__icon dash-kpi__icon--pendentes" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 8v4l3 2"/></svg>
+          </span>
+          <div class="dash-kpi__body">
+            <span class="dash-kpi__label">Serviços pendentes</span>
+            <strong id="kpi-pendentes" class="dash-kpi__value">0</strong>
+          </div>
+        </article>
+        <article class="dash-kpi">
+          <span class="dash-kpi__icon dash-kpi__icon--analises" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8 12.5l2.5 2.5L16 9"/></svg>
+          </span>
+          <div class="dash-kpi__body">
+            <span class="dash-kpi__label">Análises concluídas</span>
+            <strong id="kpi-analises" class="dash-kpi__value">0</strong>
+          </div>
+        </article>
+        <article class="dash-kpi">
+          <span class="dash-kpi__icon dash-kpi__icon--clientes" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M16 11a4 4 0 1 0-8 0"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>
+          </span>
+          <div class="dash-kpi__body">
+            <span class="dash-kpi__label">Clientes</span>
+            <strong id="kpi-clientes" class="dash-kpi__value">0</strong>
+          </div>
+        </article>
+        <a href="index.html" class="dash-kpi__action">+ Novo serviço</a>
+      </section>
+
+      <div class="dash-grid dash-grid--main">
+        <section class="dash-card dash-card--map">
+          <h2 class="dash-card__title">Mapa geral dos imóveis</h2>
+          <div id="dash-map" class="dash-map" aria-label="Mapa dos imóveis"></div>
+          <ul class="dash-map-legend">
+            <li><span class="dash-map-legend__dot dash-map-legend__dot--ok"></span> Com perímetro</li>
+            <li><span class="dash-map-legend__dot dash-map-legend__dot--pending"></span> Sem perímetro</li>
+          </ul>
+        </section>
+
+        <section class="dash-card">
+          <h2 class="dash-card__title">Serviços por status</h2>
+          <div class="dash-donut-wrap">
+            <div id="dash-donut" class="dash-donut" role="img" aria-label="Gráfico de serviços por status"></div>
+            <ul id="dash-donut-legend" class="dash-donut-legend"></ul>
+          </div>
+        </section>
+
+        <section class="dash-card">
+          <h2 class="dash-card__title">Alertas e pendências <span id="dash-alerts-count" class="dash-badge">0</span></h2>
+          <ul id="dash-alerts" class="dash-alerts"></ul>
+        </section>
+      </div>
+
+      <div class="dash-grid dash-grid--bottom">
+        <section class="dash-card">
+          <h2 class="dash-card__title">Imóveis por município</h2>
+          <div id="dash-bars" class="dash-bars"></div>
+        </section>
+
+        <section class="dash-card">
+          <h2 class="dash-card__title">Indicadores por módulo</h2>
+          <ul id="dash-modules" class="dash-modules"></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+  <script src="js/store.js?v=8"></script>
+  <script src="js/dashboard.js?v=1"></script>
+</body>
+</html>

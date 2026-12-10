@@ -35,8 +35,8 @@
     }
 
     var params = new URLSearchParams(window.location.search);
-    var target = params.get("return") || "index.html";
-    if (target.indexOf("login.html") !== -1) target = "index.html";
+    var target = params.get("return") || "dashboard.html";
+    if (target.indexOf("login.html") !== -1) target = "dashboard.html";
 
     var baseEl = document.querySelector("base");
     var base = baseEl ? baseEl.href : "./";

@@ -24,3 +24,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.swp
+
+# arquivos temporários do assistente (pode apagar a pasta)
+.vt_tmp/

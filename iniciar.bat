@@ -9,12 +9,12 @@ if %errorlevel%==0 (
 )
 
 echo.
-echo  VT GIS - iniciando servidor local...
+echo  VT GIS - iniciando servidor local (com proxy para os geoservicos oficiais)...
 echo  Acesse: http://localhost:8080/login.html
 echo  Mantenha esta janela aberta enquanto usar o mapa.
 echo.
 
-start "VT GIS Server" /min %PY% -m http.server 8080
+start "VT GIS Server" /min %PY% scripts\servidor.py 8080
 timeout /t 2 /nobreak >nul
 start "" "http://localhost:8080/login.html"
 
