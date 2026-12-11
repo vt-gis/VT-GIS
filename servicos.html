@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base id="app-base" href="/">
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      var base = "/";
+      if (path.indexOf("/VT-GIS") === 0) {
+        base = "/VT-GIS/";
+      } else if (path.lastIndexOf("/") >= 0) {
+        base = path.substring(0, path.lastIndexOf("/") + 1);
+      }
+      document.getElementById("app-base").href = base;
+    })();
+  </script>
+  <title>VT GIS — Serviços e clientes</title>
+  <link rel="icon" href="assets/logo.png?v=2" type="image/png">
+  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/lists.css?v=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/cloud-config.js?v=1"></script>
+  <script src="js/cloud.js?v=4"></script>
+  <script src="js/auth.js?v=3"></script>
+  <script>VTAuth.requireAuth();</script>
+</head>
+<body class="lists-page">
+  <header class="header header--auth">
+    <a href="dashboard.html" class="header__brand" title="Ir para o Dashboard Geral">
+      <div class="header__logo-wrap">
+        <img src="assets/logo.png?v=2" alt="VT GIS" class="header__logo">
+      </div>
+      <span class="header__title">VT GIS</span>
+    </a>
+    <a href="dashboard.html" class="header__back" title="Voltar ao Dashboard Geral">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      Voltar
+    </a>
+    <button type="button" id="btn-logout" class="header__logout">Sair</button>
+  </header>
+
+  <main class="lists">
+    <div class="lists__tabs" role="tablist">
+      <button type="button" class="lists__tab is-active" data-tab="servicos" role="tab">Serviços <span id="tab-count-servicos"></span></button>
+      <button type="button" class="lists__tab" data-tab="clientes" role="tab">Clientes <span id="tab-count-clientes"></span></button>
+      <a href="index.html?novo=1" class="lists__new">+ Novo serviço</a>
+    </div>
+
+    <section id="tab-servicos" class="lists__panel">
+      <div class="lists__filters">
+        <input type="search" id="f-busca" placeholder="Buscar por serviço, cliente, município ou código" autocomplete="off">
+        <select id="f-situacao">
+          <option value="">Todas as situações</option>
+          <option value="ativos">Ativos</option>
+          <option value="atrasados">Prazo vencido</option>
+          <option value="semana">Vencem em 7 dias</option>
+          <option value="exigencias">Em exigência</option>
+          <option value="concluidos">Concluídos</option>
+        </select>
+        <select id="f-etapa"><option value="">Todas as etapas</option></select>
+        <select id="f-tipo"><option value="">Todos os tipos</option></select>
+        <select id="f-municipio"><option value="">Todos os municípios</option></select>
+      </div>
+      <div class="lists__table-wrap">
+        <table class="lists__table">
+          <thead>
+            <tr>
+              <th data-sort="code">Código</th>
+              <th data-sort="name">Serviço</th>
+              <th data-sort="client">Cliente</th>
+              <th data-sort="type">Tipo</th>
+              <th data-sort="municipality">Município</th>
+              <th data-sort="stage">Etapa</th>
+              <th data-sort="due">Prazo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="servicos-body"></tbody>
+        </table>
+        <p id="servicos-empty" class="lists__empty" hidden>Nenhum serviço encontrado.</p>
+      </div>
+    </section>
+
+    <section id="tab-clientes" class="lists__panel" hidden>
+      <div class="lists__filters">
+        <input type="search" id="c-busca" placeholder="Buscar cliente por nome ou CPF/CNPJ" autocomplete="off">
+      </div>
+      <div class="lists__table-wrap">
+        <table class="lists__table">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>CPF / CNPJ</th>
+              <th>Telefone</th>
+              <th>E-mail</th>
+              <th>Serviços</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="clientes-body"></tbody>
+        </table>
+        <p id="clientes-empty" class="lists__empty" hidden>Nenhum cliente cadastrado.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/store.js?v=21"></script>
+  <script src="js/vt-common.js?v=1"></script>
+  <script src="js/lists.js?v=1"></script>
+  <script>
+    document.getElementById("btn-logout").addEventListener("click", function () {
+      VTAuth.logout();
+    });
+  </script>
+</body>
+</html>

@@ -464,6 +464,7 @@
     containerEl.appendChild(title);
 
     overlayLayers.forEach(function (layer) {
+      if (layer.id === "car") return; // CAR fica nas camadas oficiais dos módulos
       var item = document.createElement("label");
       item.className = "layers-control__item";
       var input = document.createElement("input");
@@ -503,9 +504,7 @@
 
     var hint = document.createElement("div");
     hint.className = "layers-control__hint";
-    hint.textContent = isFileProtocol()
-      ? "CAR SC: execute iniciar.bat · zoom " + CAR_MIN_ZOOM + "+"
-      : "Uma camada por vez · CAR zoom " + CAR_MIN_ZOOM + "+";
+    hint.textContent = "Uma camada por vez · o CAR está nas camadas do módulo Ambiental";
     containerEl.appendChild(hint);
 
     map.on("zoomend", syncCarTiles);

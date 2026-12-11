@@ -18,9 +18,12 @@
   </script>
   <title>VT GIS — Acesso</title>
   <link rel="icon" href="assets/logo.png?v=2" type="image/png">
-  <link rel="stylesheet" href="css/style.css?v=14">
-  <link rel="stylesheet" href="css/login.css?v=1">
-  <script src="js/auth.js?v=2"></script>
+  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/login.css?v=2">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/cloud-config.js?v=1"></script>
+  <script src="js/cloud.js?v=4"></script>
+  <script src="js/auth.js?v=3"></script>
   <script>VTAuth.redirectIfAuthenticated();</script>
 </head>
 <body class="login-page">
@@ -28,33 +31,91 @@
     <div class="login-card__head">
       <img src="assets/logo.png?v=2" alt="VT GIS" class="login-card__logo">
       <h1 class="login-card__title">VT GIS</h1>
-      <p class="login-card__subtitle">Acesso restrito ao sistema de geoprocessamento.<br>Identifique-se para continuar.</p>
+      <p class="login-card__subtitle" id="login-subtitle">Entre com seu e-mail e senha.</p>
     </div>
 
-    <form id="login-form" class="login-form" autocomplete="on">
-      <div id="login-error" class="login-form__error" hidden></div>
+    <div id="login-error" class="login-form__error" hidden></div>
+    <div id="login-info" class="login-form__info" hidden></div>
 
+    <!-- Entrar -->
+    <form id="form-login" class="login-form" autocomplete="on">
       <label class="field">
-        <span class="field__label">Usuário</span>
-        <input type="text" id="login-user" name="username" placeholder="Digite seu usuário" autocomplete="username" required autofocus>
+        <span class="field__label">E-mail</span>
+        <input type="email" id="login-email" name="email" placeholder="seu@email.com" autocomplete="username" required autofocus>
       </label>
-
       <label class="field">
         <span class="field__label">Senha</span>
-        <input type="password" id="login-pass" name="password" placeholder="Digite sua senha" autocomplete="current-password" required>
+        <input type="password" id="login-pass" name="password" placeholder="Sua senha" autocomplete="current-password" required>
       </label>
+      <button type="submit" class="login-form__submit">Entrar</button>
+      <div class="login-links">
+        <button type="button" class="login-link" data-mode="forgot">Esqueci minha senha</button>
+        <button type="button" class="login-link" data-mode="signup">Criar conta</button>
+      </div>
+    </form>
 
-      <button type="submit" id="login-submit" class="login-form__submit">Entrar</button>
+    <!-- Criar conta -->
+    <form id="form-signup" class="login-form" autocomplete="on" hidden>
+      <label class="field">
+        <span class="field__label">Nome</span>
+        <input type="text" id="signup-name" autocomplete="name" required>
+      </label>
+      <label class="field">
+        <span class="field__label">E-mail</span>
+        <input type="email" id="signup-email" autocomplete="email" required>
+      </label>
+      <label class="field">
+        <span class="field__label">Senha</span>
+        <input type="password" id="signup-pass" autocomplete="new-password" minlength="10" required>
+        <span class="field__help">Mínimo de 10 caracteres, com letras e números.</span>
+      </label>
+      <label class="field">
+        <span class="field__label">Confirmar senha</span>
+        <input type="password" id="signup-pass2" autocomplete="new-password" minlength="10" required>
+      </label>
+      <label class="login-check">
+        <input type="checkbox" id="signup-terms" required>
+        <span>Li e aceito a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade e Termos de Uso</a>.</span>
+      </label>
+      <button type="submit" class="login-form__submit">Criar conta</button>
+      <div class="login-links">
+        <button type="button" class="login-link" data-mode="login">Já tenho conta</button>
+      </div>
+    </form>
+
+    <!-- Esqueci a senha -->
+    <form id="form-forgot" class="login-form" hidden>
+      <label class="field">
+        <span class="field__label">E-mail da conta</span>
+        <input type="email" id="forgot-email" autocomplete="email" required>
+      </label>
+      <button type="submit" class="login-form__submit">Enviar link para redefinir</button>
+      <div class="login-links">
+        <button type="button" class="login-link" data-mode="login">Voltar para o login</button>
+      </div>
+    </form>
+
+    <!-- Nova senha (vindo do e-mail) -->
+    <form id="form-reset" class="login-form" hidden>
+      <label class="field">
+        <span class="field__label">Nova senha</span>
+        <input type="password" id="reset-pass" autocomplete="new-password" minlength="10" required>
+      </label>
+      <label class="field">
+        <span class="field__label">Confirmar nova senha</span>
+        <input type="password" id="reset-pass2" autocomplete="new-password" minlength="10" required>
+      </label>
+      <button type="submit" class="login-form__submit">Salvar nova senha</button>
     </form>
 
     <div class="login-card__footer">
       <p class="login-card__notice">
-        Acesso protegido em conformidade com a LGPD. Não compartilhe suas credenciais.
-        A sessão expira automaticamente após 8 horas de inatividade.
+        Seus dados e documentos ficam em servidor no Brasil (São Paulo), acessíveis somente pela sua conta.
+        <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.
       </p>
     </div>
   </div>
 
-  <script src="js/login.js?v=2"></script>
+  <script src="js/login.js?v=3"></script>
 </body>
 </html>

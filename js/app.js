@@ -166,6 +166,7 @@
       title.textContent = "Camadas";
 
       overlayLayers.forEach(function (layer) {
+        if (layer.id === "car") return; // CAR fica nas camadas oficiais dos módulos
         var item = L.DomUtil.create("label", "layers-control__item", container);
         var input = L.DomUtil.create("input", "", item);
         input.type = "checkbox";
@@ -200,9 +201,7 @@
       statusEl.hidden = true;
 
       var hint = L.DomUtil.create("div", "layers-control__hint", container);
-      hint.textContent = isFileProtocol()
-        ? "CAR SC: execute iniciar.bat · zoom " + CAR_MIN_ZOOM + "+"
-        : "Uma camada por vez · CAR zoom " + CAR_MIN_ZOOM + "+";
+      hint.textContent = "Uma camada por vez · o CAR está nas camadas do módulo Ambiental";
 
       L.DomEvent.disableClickPropagation(container);
       L.DomEvent.disableScrollPropagation(container);

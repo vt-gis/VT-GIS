@@ -21,16 +21,25 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
-  <link rel="stylesheet" href="css/style.css?v=14">
-  <script src="js/auth.js?v=1"></script>
+  <link rel="stylesheet" href="css/style.css?v=17">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/cloud-config.js?v=1"></script>
+  <script src="js/cloud.js?v=4"></script>
+  <script src="js/auth.js?v=3"></script>
   <script>VTAuth.requireAuth();</script>
 </head>
 <body>
   <header class="header header--auth">
-    <div class="header__logo-wrap">
-      <img src="assets/logo.png?v=2" alt="VT GIS" class="header__logo">
-    </div>
-    <span class="header__title">VT GIS</span>
+    <a href="dashboard.html" class="header__brand" title="Ir para o Dashboard Geral">
+      <div class="header__logo-wrap">
+        <img src="assets/logo.png?v=2" alt="VT GIS" class="header__logo">
+      </div>
+      <span class="header__title">VT GIS</span>
+    </a>
+    <a href="dashboard.html" class="header__back" title="Voltar ao Dashboard Geral">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      Voltar
+    </a>
     <button type="button" id="btn-logout" class="header__logout">Sair</button>
   </header>
 
@@ -76,7 +85,7 @@
       </div>
       <div class="modal__divider"></div>
       <form id="service-form" class="modal__form">
-        <p class="modal__intro">Comece só com o essencial. O tipo de serviço e os dados do imóvel você define nas próximas etapas.</p>
+        <p class="modal__intro">Comece só com o essencial. Os dados do imóvel você define nas próximas etapas.</p>
 
         <label class="field">
           <span class="field__label">Nome do serviço *</span>
@@ -94,6 +103,17 @@
           <input type="text" id="client-name" placeholder="Nome do contratante" required>
         </label>
 
+        <div class="field-row">
+          <label class="field">
+            <span class="field__label">Tipo de processo</span>
+            <select id="service-process"></select>
+          </label>
+          <label class="field">
+            <span class="field__label">Prazo <span class="field__optional">(opcional)</span></span>
+            <input type="date" id="service-due">
+          </label>
+        </div>
+
         <div class="modal__divider"></div>
         <div class="modal__actions">
           <button type="button" id="modal-cancel" class="btn btn--ghost">Cancelar</button>
@@ -106,10 +126,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
           crossorigin=""></script>
-  <script src="js/store.js?v=4"></script>
+  <script src="js/store.js?v=21"></script>
   <script src="js/tools.js?v=2"></script>
-  <script src="js/crm.js?v=10"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="js/crm.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
   <script>
     document.getElementById("btn-logout").addEventListener("click", function () {
       VTAuth.logout();

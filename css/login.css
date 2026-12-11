@@ -135,3 +135,55 @@
 .header--auth .header__logout {
   margin-left: auto;
 }
+
+.login-form__info {
+  font-size: 0.8125rem;
+  color: #1e4d3a;
+  background: #ecf5f0;
+  border: 1px solid #cfe5d8;
+  border-radius: 8px;
+  padding: 0.5625rem 0.75rem;
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+}
+.login-form__info[hidden],
+.login-form[hidden] {
+  display: none !important;
+}
+#login-error {
+  margin-bottom: 0.75rem;
+}
+.login-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.login-link {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.login-link:hover {
+  text-decoration: underline;
+}
+.login-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.login-check input {
+  margin-top: 0.15rem;
+  accent-color: var(--accent);
+}
+.login-check a,
+.login-card__notice a {
+  color: var(--accent);
+}

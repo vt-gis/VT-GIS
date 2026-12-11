@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base id="app-base" href="/">
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      var base = "/";
+      if (path.indexOf("/VT-GIS") === 0) {
+        base = "/VT-GIS/";
+      } else if (path.lastIndexOf("/") >= 0) {
+        base = path.substring(0, path.lastIndexOf("/") + 1);
+      }
+      document.getElementById("app-base").href = base;
+    })();
+  </script>
+  <title>VT GIS — Política de Privacidade e Termos de Uso</title>
+  <link rel="icon" href="assets/logo.png?v=2" type="image/png">
+  <link rel="stylesheet" href="css/style.css?v=17">
+  <style>
+    body { background: var(--bg); }
+    .doc { max-width: 820px; margin: 2rem auto; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 2rem 2.5rem; line-height: 1.6; font-size: 0.92rem; }
+    .doc h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+    .doc h2 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+    .doc .muted { color: var(--muted); font-size: 0.8rem; }
+    .doc .todo { background: #fef3c7; padding: 0 0.25rem; border-radius: 4px; }
+    .doc a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="doc">
+    <h1>Política de Privacidade e Termos de Uso — VT GIS</h1>
+    <p class="muted">Versão 2026-12 · Lei nº 13.709/2018 (Lei Geral de Proteção de Dados — LGPD)</p>
+
+    <h2>1. Quem é o controlador</h2>
+    <p>O VT GIS é operado por <b>VIATERRA Regularizações Imobiliárias</b>, CNPJ <span class="todo">[preencher]</span>,
+    com sede em <span class="todo">[endereço]</span>. Encarregado pelo tratamento de dados (DPO):
+    <span class="todo">[nome]</span> — <span class="todo">[e-mail de contato]</span>.</p>
+
+    <h2>2. Quais dados tratamos</h2>
+    <ul>
+      <li><b>Dados de acesso:</b> nome, e-mail e senha (a senha é armazenada apenas de forma criptografada — nem a VIATERRA consegue vê-la).</li>
+      <li><b>Dados dos serviços:</b> clientes (nome, CPF/CNPJ, contatos), dados de imóveis (matrícula, perímetros, coordenadas, áreas) e informações técnicas dos processos.</li>
+      <li><b>Documentos anexados:</b> matrículas, escrituras, documentos pessoais, certidões, plantas e similares enviados pelo próprio usuário.</li>
+      <li><b>Registros técnicos:</b> data e hora de acesso, aceite destes termos e informações do navegador, para segurança.</li>
+    </ul>
+
+    <h2>3. Para que usamos</h2>
+    <p>Exclusivamente para prestar os serviços de georreferenciamento, regularização fundiária, licenciamento e laudos
+    contratados, elaborar as peças técnicas e cumprir obrigações legais e regulatórias (cartórios, INCRA, órgãos ambientais
+    e municípios). Bases legais: execução de contrato, cumprimento de obrigação legal ou regulatória e exercício regular de
+    direitos (art. 7º, II, V e VI, e art. 11 da LGPD).</p>
+
+    <h2>4. Onde os dados ficam e quem acessa</h2>
+    <ul>
+      <li>Os dados e documentos são armazenados em servidores localizados no <b>Brasil (São Paulo)</b>, com conexão criptografada (HTTPS).</li>
+      <li>Cada conta acessa <b>somente os próprios dados e documentos</b>; a regra é aplicada no servidor, não apenas na tela.</li>
+      <li>Documentos ficam em área privada e só são abertos por links temporários gerados para o usuário logado.</li>
+      <li>Fornecedores de infraestrutura (hospedagem e banco de dados) atuam como operadores, sob contrato.</li>
+      <li>Consultas a bases públicas (IMA, IBAMA, INCRA, SICAR, IBGE, ANA, SGB, DECEA) enviam apenas coordenadas da área, nunca dados pessoais.</li>
+    </ul>
+
+    <h2>5. Por quanto tempo guardamos</h2>
+    <p>Enquanto a conta estiver ativa e pelo prazo necessário ao cumprimento de obrigações legais e à defesa em processos
+    (em regra, <span class="todo">[definir, ex.: 5 anos]</span> após a conclusão do serviço). Depois disso, os dados são excluídos ou anonimizados.</p>
+
+    <h2>6. Seus direitos</h2>
+    <p>Você pode solicitar a qualquer momento: confirmação e acesso aos dados, correção, portabilidade, informação sobre
+    compartilhamentos, eliminação dos dados desnecessários e revogação do consentimento, pelo e-mail
+    <span class="todo">[e-mail do encarregado]</span>. Também pode apresentar reclamação à ANPD.</p>
+
+    <h2>7. Responsabilidades do usuário</h2>
+    <ul>
+      <li>Manter a senha em sigilo e não compartilhar a conta.</li>
+      <li>Anexar somente documentos que tenha autorização para tratar (por exemplo, de clientes que contrataram o serviço).</li>
+      <li>Avisar imediatamente em caso de suspeita de acesso indevido.</li>
+    </ul>
+
+    <h2>8. Incidentes de segurança</h2>
+    <p>Em caso de incidente que possa causar risco ou dano relevante, os titulares afetados e a ANPD serão comunicados nos prazos legais.</p>
+
+    <h2>9. Natureza das análises</h2>
+    <p>Os relatórios automáticos (ambiental, registral, urbanístico e laudo de due diligence) são estimativas baseadas em
+    bases públicas e nas informações cadastradas, e não substituem certidões, vistorias e pareceres dos órgãos competentes.</p>
+
+    <p class="muted">Dúvidas: <span class="todo">[e-mail]</span> · <a href="login.html">Voltar</a></p>
+  </main>
+</body>
+</html>

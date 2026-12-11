@@ -156,6 +156,15 @@
 
     function openModal() {
       modalForm.reset();
+      var processSel = document.getElementById("service-process");
+      if (processSel && !processSel.options.length) {
+        store.PROCESS_TYPES.forEach(function (t) {
+          var opt = document.createElement("option");
+          opt.value = t.id;
+          opt.textContent = t.label;
+          processSel.appendChild(opt);
+        });
+      }
       pendingService = null;
       modal.hidden = false;
     }
@@ -239,9 +248,14 @@
         return;
       }
 
+      var processSel = document.getElementById("service-process");
+      var dueInput = document.getElementById("service-due");
       var service = store.addService({
         clientId: client.id,
         type: "Outro",
+        processType: processSel ? processSel.value : "outro",
+        dueDate: dueInput && dueInput.value ? dueInput.value : null,
+        stage: "contratado",
         name: serviceName,
         geometry: null,
       });
@@ -330,6 +344,10 @@
 
     refreshFilters(savedFilter);
     renderServices();
+
+    if (new URLSearchParams(window.location.search).get("novo")) {
+      openModal();
+    }
   }
 
   global.VTInitCrm = initCrm;

@@ -18,11 +18,35 @@
       title: "Ambiental",
       desc: "Restrições ambientais do imóvel: APP, Unidades de Conservação, embargos e demais camadas oficiais.",
     },
+    registral: {
+      title: "Registral & Fundiário",
+      desc: "Matrícula, área registrada × medida, situação SIGEF/CAR e checklist documental do processo.",
+    },
+    urbanistico: {
+      title: "Urbanístico",
+      desc: "Zoneamento municipal, parâmetros da zona e potencial construtivo do imóvel.",
+    },
     entregas: {
       title: "Entregas",
       desc: "Plantas, memoriais, cartas e exportações do serviço.",
     },
   };
+
+  var DOC_CATEGORY_LABELS = {
+    matricula: "Matrícula",
+    escritura: "Escritura / contrato",
+    ccir: "CCIR",
+    itr: "ITR / CAFIR",
+    car: "Recibo do CAR",
+    cnd: "Certidão negativa",
+    anuencia: "Anuência de confrontante",
+    art: "ART / RRT",
+    planta: "Planta / memorial",
+    iptu: "IPTU / cadastro imobiliário",
+    rg_cpf: "Documentos pessoais",
+    outro: "Outro",
+  };
+  global.VTDocCategories = DOC_CATEGORY_LABELS;
 
   function getServiceIdFromUrl() {
     var params = new URLSearchParams(window.location.search);
@@ -44,12 +68,19 @@
       var list = sortedServices(store);
       if (list.length) {
         var secao = new URLSearchParams(window.location.search).get("secao");
+        var lastId = null;
+        try {
+          lastId = localStorage.getItem("vt_gis_last_service");
+        } catch (e) {
+          lastId = null;
+        }
+        var target = list.find(function (x) { return x.id === lastId; }) || list[list.length - 1];
         window.location.replace(
-          "servico.html?id=" + encodeURIComponent(list[list.length - 1].id) +
+          "servico.html?id=" + encodeURIComponent(target.id) +
             (secao ? "&secao=" + encodeURIComponent(secao) : "")
         );
       } else {
-        window.location.replace("index.html");
+        window.location.replace("index.html?novo=1");
       }
       return;
     }
@@ -69,6 +100,72 @@
     elCode.textContent = store.getServiceCode(service.id);
     elName.textContent = service.name;
     elClient.textContent = client ? client.name : "—";
+
+    function initServiceMeta() {
+      var C = global.VTCommon;
+      var selProcess = document.getElementById("svc-process");
+      var selStage = document.getElementById("svc-stage");
+      var inDue = document.getElementById("svc-due");
+      var inMun = document.getElementById("svc-municipality");
+      var dueLabel = document.getElementById("svc-due-label");
+      if (!selProcess || !selStage) return;
+
+      store.PROCESS_TYPES.forEach(function (t) {
+        var o = document.createElement("option");
+        o.value = t.id;
+        o.textContent = t.label;
+        selProcess.appendChild(o);
+      });
+      store.STAGES.forEach(function (st) {
+        var o = document.createElement("option");
+        o.value = st.id;
+        o.textContent = st.label;
+        selStage.appendChild(o);
+      });
+
+      function paint() {
+        var cur = store.getServiceById(service.id) || service;
+        selProcess.value = cur.processType || "outro";
+        selStage.value = cur.stage || "contratado";
+        inDue.value = cur.dueDate || "";
+        inMun.value = cur.municipality || "";
+        selStage.style.borderLeft = "4px solid " + store.stageInfo(cur.stage).color;
+        if (cur.dueDate && cur.stage !== "concluido" && C) {
+          var n = C.daysUntil(cur.dueDate);
+          dueLabel.hidden = false;
+          dueLabel.textContent = "Prazo " + C.formatDate(cur.dueDate) + " — " + C.dueLabel(cur.dueDate);
+          dueLabel.className = "svc-meta__due" + (n < 0 ? " is-late" : n <= 7 ? " is-soon" : "");
+        } else {
+          dueLabel.hidden = true;
+        }
+      }
+
+      function update(fields) {
+        var updated = store.updateService(service.id, fields);
+        if (updated) Object.assign(service, updated);
+        paint();
+        global.dispatchEvent(new CustomEvent("vt:service-meta-changed"));
+      }
+
+      selProcess.addEventListener("change", function () { update({ processType: selProcess.value }); });
+      selStage.addEventListener("change", function () { update({ stage: selStage.value }); });
+      inDue.addEventListener("change", function () { update({ dueDate: inDue.value || null }); });
+      inMun.addEventListener("change", function () { update({ municipality: inMun.value }); });
+
+      function detectMunicipality() {
+        var cur = store.getServiceById(service.id);
+        if (!cur || cur.municipality || !C) return;
+        var center = C.geometryCenter(C.serviceGeometry(cur));
+        if (!center) return;
+        C.municipalityAt(center[0], center[1]).then(function (name) {
+          if (name && !inMun.value) update({ municipality: name });
+        });
+      }
+
+      document.addEventListener("vt:perimeters-changed", detectMunicipality);
+      paint();
+      detectMunicipality();
+    }
 
     function populateToolbar() {
       var clients = store.getClients();
@@ -98,11 +195,41 @@
     var envModule = null;
     var envPlantas = null;
     var limitesApi = null;
+    var registralModule = null;
+    var urbanModule = null;
+    var ddModule = null;
+
+    var currentTheme = null;
+    function applyModuleTheme(m) {
+      if (currentTheme === m.id) return;
+      currentTheme = m.id;
+      var body = document.body;
+      body.setAttribute("data-modulo", m.id);
+      body.style.setProperty("--mod", m.color);
+      body.style.setProperty("--accent", m.color);
+      var badge = document.getElementById("header-module");
+      if (badge) {
+        badge.hidden = false;
+        badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (m.icon || "") + "</svg>" + m.title;
+      }
+      var chip = document.getElementById("map-module-chip");
+      if (chip) {
+        chip.hidden = false;
+        chip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (m.icon || "") + "</svg>" + m.title;
+      }
+      document.title = m.title + " — " + (service.name || "Serviço");
+    }
 
     function showSection(sectionId) {
       var info = SECTIONS[sectionId] || SECTIONS.dados;
       elSectionTitle.textContent = info.title;
       elSectionDesc.textContent = info.desc;
+      var modInfo = global.VTModules ? global.VTModules.sectionModule(sectionId) : null;
+      if (modInfo) applyModuleTheme(modInfo);
+      var modEl = document.getElementById("section-module");
+      if (modEl) {
+        modEl.textContent = modInfo ? modInfo.title : "Entregas";
+      }
 
       Object.keys(SECTIONS).forEach(function (key) {
         var panel = document.getElementById("section-" + key);
@@ -122,6 +249,13 @@
 
       if (sectionId === "ambiental" && envModule && envModule.onShow) {
         envModule.onShow();
+      }
+      if (urbanModule) {
+        if (sectionId === "urbanistico") urbanModule.onShow();
+        else urbanModule.onHide();
+      }
+      if (sectionId === "entregas" && ddModule) {
+        ddModule.refresh();
       }
     }
 
@@ -1523,7 +1657,8 @@
       var btnCancel = document.getElementById("doc-attach-cancel");
       var btnSubmit = document.getElementById("doc-attach-submit");
       var listEl = document.getElementById("doc-list");
-      var MAX_SIZE = 5 * 1024 * 1024;
+      var categorySelect = document.getElementById("doc-attach-category");
+      var MAX_SIZE = 50 * 1024 * 1024;
       var pendingFile = null;
 
       if (!toggleBtn || !formEl || !fileInput || !listEl) return;
@@ -1546,6 +1681,7 @@
         pendingFile = null;
         fileInput.value = "";
         nameInput.value = "";
+        if (categorySelect) categorySelect.value = "";
         fileLabel.textContent = "Selecionar arquivo (PDF, Word, imagem…)";
       }
 
@@ -1563,6 +1699,10 @@
 
       function renderList() {
         var docs = store.getDocuments(serviceId);
+        if (!docs.length) {
+          listEl.innerHTML = '<p class="doc-list__empty">Nenhum documento anexado.</p>';
+          return;
+        }
         listEl.innerHTML = docs
           .map(function (doc) {
             return (
@@ -1570,10 +1710,13 @@
               escapeHtml(doc.id) +
               '">' +
               '<div class="doc-item__info">' +
-              '<span class="doc-item__name">' +
+              '<button type="button" class="doc-item__name doc-item__open" data-id="' +
+              escapeHtml(doc.id) +
+              '" title="Abrir">' +
               escapeHtml(doc.name) +
-              "</span>" +
+              "</button>" +
               '<span class="doc-item__meta">' +
+              (doc.category ? escapeHtml(DOC_CATEGORY_LABELS[doc.category] || doc.category) + " · " : "") +
               formatSize(doc.size) +
               "</span>" +
               "</div>" +
@@ -1585,12 +1728,28 @@
           })
           .join("");
 
+        listEl.querySelectorAll(".doc-item__open").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var docId = btn.getAttribute("data-id");
+            store.getDocumentBlob(serviceId, docId).then(function (blob) {
+              if (!blob) {
+                alert("Arquivo não encontrado neste navegador.");
+                return;
+              }
+              var url = URL.createObjectURL(blob);
+              window.open(url, "_blank");
+              setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+            });
+          });
+        });
+
         listEl.querySelectorAll(".doc-item__remove").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var docId = btn.getAttribute("data-id");
             if (confirm("Excluir este documento?")) {
               store.deleteDocument(serviceId, docId);
               renderList();
+              global.dispatchEvent(new CustomEvent("vt:documents-changed"));
             }
           });
         });
@@ -1618,30 +1777,37 @@
           return;
         }
         if (pendingFile.size > MAX_SIZE) {
-          alert('O arquivo "' + pendingFile.name + '" excede o limite de 5 MB.');
+          alert('O arquivo "' + pendingFile.name + '" excede o limite de 50 MB.');
           return;
         }
 
         var docName = nameInput.value.trim() || pendingFile.name;
         var file = pendingFile;
-
-        var reader = new FileReader();
-        reader.onload = function () {
-          var result = String(reader.result || "");
-          var base64 = result.indexOf(",") >= 0 ? result.split(",")[1] : result;
-          store.addDocument(serviceId, {
+        btnSubmit.disabled = true;
+        store
+          .addDocument(serviceId, {
             name: docName,
             mimeType: file.type || "application/octet-stream",
             size: file.size,
-            data: base64,
+            blob: file,
+            category: categorySelect ? categorySelect.value : "",
+          })
+          .then(function () {
+            renderList();
+            closeForm();
+            global.dispatchEvent(new CustomEvent("vt:documents-changed"));
+          })
+          .catch(function (err) {
+            alert('Não foi possível anexar "' + file.name + '": ' + (err && err.message ? err.message : err));
+          })
+          .finally(function () {
+            btnSubmit.disabled = false;
           });
-          renderList();
-          closeForm();
-        };
-        reader.onerror = function () {
-          alert('Não foi possível anexar "' + file.name + '".');
-        };
-        reader.readAsDataURL(file);
+      });
+
+      global.addEventListener("vt:documents-changed", function (e) {
+        if (e && e.detail && e.detail.fromList) return;
+        renderList();
       });
 
       renderList();
@@ -1677,30 +1843,242 @@
     function initSigefSearch(serviceRef) {
       var btn = document.getElementById("sigef-search-btn");
       var statusEl = document.getElementById("sigef-search-status");
+      var resultsEl = document.getElementById("sigef-search-results");
+      var EL = global.VTEnvLayers;
+      var sigefLayer = null;
+      var found = [];
 
       if (!btn || !statusEl) return;
 
-      btn.addEventListener("click", function () {
-        var hasGeometry = !!(serviceRef.geometry && serviceRef.geometry.coordinates);
-        var hasPointGroups = !!(
-          document.getElementById("point-group-list") &&
-          document.getElementById("point-group-list")._groups &&
-          document.getElementById("point-group-list")._groups.length
-        );
+      var PUBLIC_LAYER = {
+        id: "sigef_publico",
+        label: "Imóveis certificados SIGEF (públicos)",
+        nameFields: ["nome_area", "parcela_co", "codigo_imo"],
+        query: {
+          kind: "arcgis",
+          url: "https://pamgia.ibama.gov.br/server/rest/services/01_Publicacoes_Bases/lim_imovel_sigef_publico_a/MapServer",
+          cors: true,
+        },
+      };
 
-        if (!hasGeometry && !hasPointGroups) {
-          statusEl.textContent =
-            "Carregue um perímetro, grupo de pontos ou polilinha antes de buscar áreas certificadas.";
+      function esc(t) {
+        return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+        });
+      }
+
+      function searchBbox() {
+        var mapApi = global.VTServicoMap;
+        var C = global.VTCommon;
+        var geom = C ? C.serviceGeometry(store.getServiceById(serviceRef.id)) : serviceRef.geometry;
+        var west, south, east, north;
+        if (geom && geom.coordinates) {
+          var ring = geom.type === "MultiPolygon" ? geom.coordinates[0][0] : geom.coordinates[0];
+          west = Infinity; south = Infinity; east = -Infinity; north = -Infinity;
+          ring.forEach(function (c) {
+            west = Math.min(west, c[0]); east = Math.max(east, c[0]);
+            south = Math.min(south, c[1]); north = Math.max(north, c[1]);
+          });
+          var pad = 0.006; // ~600 m
+          return { bbox: [west - pad, south - pad, east + pad, north + pad], from: "perímetro" };
+        }
+        if (mapApi && mapApi.map && mapApi.map.getZoom() >= 13) {
+          var b = mapApi.map.getBounds();
+          return { bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], from: "área visível do mapa" };
+        }
+        return null;
+      }
+
+      function attr(props, names) {
+        for (var i = 0; i < names.length; i++) {
+          var v = props[names[i]];
+          if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
+        }
+        return "";
+      }
+
+      function clearLayer() {
+        var mapApi = global.VTServicoMap;
+        if (sigefLayer && mapApi) mapApi.map.removeLayer(sigefLayer);
+        sigefLayer = null;
+      }
+
+      function popupHtml(f, idx) {
+        var p = f.properties || {};
+        var nome = attr(p, ["nome_area", "nome_imove", "parcela_co"]) || "Parcela SIGEF";
+        var codigo = attr(p, ["codigo_imo", "cod_imovel", "codigo_imovel"]);
+        var parcela = attr(p, ["parcela_co", "parcela_codigo"]);
+        var situacao = attr(p, ["status", "situacao_i", "situacao"]);
+        var rt = attr(p, ["rt", "responsavel"]);
+        var data = attr(p, ["data_aprov", "data_submi"]);
+        var areaHa = global.turf ? (global.turf.area(f) / 10000).toFixed(4).replace(".", ",") + " ha" : "";
+        return (
+          '<div class="sigef-popup"><strong>' + esc(nome) + "</strong>" +
+          (parcela ? "<div>Parcela: " + esc(parcela) + "</div>" : "") +
+          (codigo ? "<div>Código do imóvel (SNCR): " + esc(codigo) + "</div>" : "") +
+          (situacao ? "<div>Situação: " + esc(situacao) + "</div>" : "") +
+          (rt ? "<div>RT: " + esc(rt) + "</div>" : "") +
+          (data ? "<div>Data: " + esc(String(data).slice(0, 10)) + "</div>" : "") +
+          (areaHa ? "<div>Área (calc.): " + areaHa + "</div>" : "") +
+          '<button type="button" class="sigef-popup__btn" data-sigef-import="' + idx + '">Importar como perímetro</button></div>'
+        );
+      }
+
+      function importFeature(idx) {
+        var f = found[idx];
+        if (!f) return;
+        var g = f.geometry;
+        if (g.type === "MultiPolygon") g = { type: "Polygon", coordinates: g.coordinates[0] };
+        var name = "SIGEF " + (attr(f.properties || {}, ["nome_area", "parcela_co"]) || "confrontante");
+        if (global.VTServicoPage && global.VTServicoPage.addPerimeterGeometry) {
+          global.VTServicoPage.addPerimeterGeometry(g, name.slice(0, 60));
+        }
+      }
+
+      function render() {
+        var mapApi = global.VTServicoMap;
+        clearLayer();
+        if (!mapApi || !found.length) return;
+        sigefLayer = L.geoJSON({ type: "FeatureCollection", features: found }, {
+          style: function (f) {
+            return {
+              color: f.properties && f.properties._vtPublic ? "#1d4ed8" : "#b45309",
+              weight: 2,
+              fillColor: "#f59e0b",
+              fillOpacity: 0.12,
+              dashArray: "4 3",
+            };
+          },
+          onEachFeature: function (f, layer) {
+            var idx = found.indexOf(f);
+            layer.bindPopup(popupHtml(f, idx), { maxWidth: 300 });
+          },
+        }).addTo(mapApi.map);
+        try {
+          mapApi.map.fitBounds(sigefLayer.getBounds(), { padding: [30, 30], maxZoom: 17 });
+        } catch (e) {
+          /* ignore */
+        }
+      }
+
+      document.addEventListener("click", function (e) {
+        var t = e.target.closest ? e.target.closest("[data-sigef-import]") : null;
+        if (!t) return;
+        importFeature(+t.getAttribute("data-sigef-import"));
+        var mapApi = global.VTServicoMap;
+        if (mapApi) mapApi.map.closePopup();
+      });
+
+      function renderList() {
+        if (!resultsEl) return;
+        if (!found.length) {
+          resultsEl.hidden = true;
+          resultsEl.innerHTML = "";
+          return;
+        }
+        resultsEl.hidden = false;
+        resultsEl.innerHTML =
+          found
+            .map(function (f, i) {
+              var p = f.properties || {};
+              var nome = attr(p, ["nome_area", "parcela_co"]) || "Parcela " + (i + 1);
+              var ha = global.turf ? (global.turf.area(f) / 10000).toFixed(2).replace(".", ",") + " ha" : "";
+              return (
+                '<div class="sigef-result"><div><strong>' + esc(nome) + "</strong><span>" +
+                esc(attr(p, ["codigo_imo", "parcela_co"])) + (ha ? " · " + ha : "") +
+                '</span></div><button type="button" class="sigef-result__btn" data-sigef-import="' + i +
+                '" title="Importar como perímetro">Importar</button></div>'
+              );
+            })
+            .join("") +
+          '<button type="button" class="sigef-result__clear" id="sigef-clear">Limpar do mapa</button>';
+        var clr = document.getElementById("sigef-clear");
+        if (clr)
+          clr.addEventListener("click", function () {
+            found = [];
+            clearLayer();
+            renderList();
+            statusEl.hidden = true;
+          });
+      }
+
+      btn.addEventListener("click", function () {
+        if (!EL) {
+          statusEl.textContent = "Módulo de camadas oficiais não carregado.";
           statusEl.hidden = false;
           return;
         }
-
-        statusEl.textContent = "Buscando áreas certificadas ao redor da área carregada...";
+        var area = searchBbox();
+        if (!area) {
+          statusEl.textContent =
+            "Defina um perímetro em Limites ou aproxime o mapa (zoom de bairro) sobre a área antes de buscar.";
+          statusEl.hidden = false;
+          return;
+        }
+        btn.disabled = true;
         statusEl.hidden = false;
+        statusEl.textContent = "Consultando parcelas certificadas do INCRA/SIGEF (" + area.from + ")…";
+        var priv = EL.get("sigef_privado");
+        var jobs = [
+          EL.queryBbox(priv, area.bbox, 400).catch(function (err) {
+            return { error: err };
+          }),
+          EL.queryBbox(PUBLIC_LAYER, area.bbox, 200).catch(function () {
+            return { type: "FeatureCollection", features: [] };
+          }),
+        ];
+        Promise.all(jobs)
+          .then(function (res) {
+            if (res[0] && res[0].error) throw res[0].error;
+            var pub = (res[1].features || []).map(function (f) {
+              f.properties = f.properties || {};
+              f.properties._vtPublic = true;
+              return f;
+            });
+            found = (res[0].features || []).concat(pub).filter(function (f) {
+              return f.geometry && /Polygon/.test(f.geometry.type);
+            });
+            render();
+            renderList();
+            statusEl.textContent = found.length
+              ? found.length + " parcela(s) certificada(s) encontrada(s). Clique numa delas no mapa ou na lista para importar como perímetro."
+              : "Nenhuma parcela certificada no SIGEF nesta região.";
+            var mod = store.getModuleData(serviceRef.id, "registral") || {};
+            mod.sigefLastSearch = { date: new Date().toISOString(), count: found.length };
+            store.setModuleData(serviceRef.id, "registral", mod);
+          })
+          .catch(function (err) {
+            statusEl.textContent = "Não foi possível consultar o SIGEF agora: " + (err && err.message ? err.message : err);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
       });
     }
 
+    function refreshRailStatus() {
+      var M = global.VTModules;
+      if (!M) return;
+      var cur = store.getServiceById(service.id);
+      if (!cur) return;
+      M.ORDER.forEach(function (id) {
+        var st = M.status(store, cur, id);
+        document.querySelectorAll('[data-dot="' + id + '"]').forEach(function (dot) {
+          dot.className = dot.className.replace(/\bis-(ok|warn|bad|na)\b/g, "").trim() + " is-" + st.state;
+          dot.title = M.MODULES[id].title + ": " + st.label;
+          var btn = dot.closest("button");
+          if (btn) btn.title = M.MODULES[id].title + " — " + st.label;
+        });
+      });
+    }
+    var railTimer = null;
+    global.addEventListener("vt:data-changed", function () {
+      clearTimeout(railTimer);
+      railTimer = setTimeout(refreshRailStatus, 400);
+    });
+
     populateToolbar();
+    initServiceMeta();
     renderGeometry();
     initPointGroupImport();
     initSigefSearch(service);
@@ -1713,6 +2091,11 @@
     railItems.forEach(function (btn) {
       btn.addEventListener("click", function () {
         showSection(btn.getAttribute("data-section"));
+      });
+    });
+    document.querySelectorAll("[data-goto]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        showSection(btn.getAttribute("data-goto"));
       });
     });
 
@@ -1763,11 +2146,52 @@
     if (global.VTEnvPranchas) {
       envPlantas = global.VTEnvPranchas.initUI(service.id);
     }
-
-    var initialSection = new URLSearchParams(window.location.search).get("secao");
-    if (initialSection && SECTIONS[initialSection]) {
-      showSection(initialSection);
+    if (global.VTRegistral) {
+      registralModule = global.VTRegistral.init({
+        serviceId: service.id,
+        goToSigef: function () {
+          showSection("dados");
+          var btnSigef = document.getElementById("sigef-search-btn");
+          var accSigef = btnSigef ? btnSigef.closest("details") : null;
+          if (accSigef) {
+            accSigef.open = true;
+            accSigef.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        },
+      });
     }
+    if (global.VTUrban) {
+      urbanModule = global.VTUrban.init({ serviceId: service.id });
+    }
+    if (global.VTDueDiligence) {
+      ddModule = global.VTDueDiligence.initUI(service.id);
+    }
+
+    (function fitToPerimeters() {
+      var mapApi = global.VTServicoMap;
+      if (!mapApi || !mapApi.map || typeof L === "undefined") return;
+      var pts = [];
+      store.getPerimeters(service.id).forEach(function (p) {
+        if (p.geometry && p.geometry.coordinates && p.geometry.coordinates[0]) {
+          p.geometry.coordinates[0].forEach(function (c) { pts.push([c[1], c[0]]); });
+        }
+      });
+      if (pts.length > 2) mapApi.map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 18 });
+    })();
+
+    try {
+      localStorage.setItem("vt_gis_last_service", service.id);
+    } catch (e) {
+      /* ignore */
+    }
+    var initialSection = new URLSearchParams(window.location.search).get("secao");
+    showSection(initialSection && SECTIONS[initialSection] ? initialSection : "dados");
+    if (initialSection === "limites" || initialSection === "dados" || initialSection === "desenho") {
+      // VT Topográfico abre com imagem de satélite, base do levantamento.
+      var satBtn = document.querySelector('.servico-basemap__btn[data-basemap="satellite"]');
+      if (satBtn) satBtn.click();
+    }
+    refreshRailStatus();
   }
 
   if (document.readyState === "loading") {

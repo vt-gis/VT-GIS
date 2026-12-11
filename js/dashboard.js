@@ -2,307 +2,387 @@
   "use strict";
 
   var store = window.VTStore;
-  if (!store) return;
+  var C = window.VTCommon;
+  if (!store || !C) return;
 
-  var MODULES = [
-    { name: "Topográfico", pct: 92 },
-    { name: "Ambiental", pct: 76 },
-    { name: "Registral & Fundiário", pct: 64 },
-    { name: "Urbanístico", pct: 58 },
-    { name: "Due Diligence", pct: 41 },
-  ];
-
-  var MUNICIPALITIES = [
-    { name: "Porto Belo", value: 42 },
-    { name: "Bombinhas", value: 37 },
-    { name: "Itapema", value: 28 },
-    { name: "Tijucas", value: 22 },
-    { name: "Balneário Camboriú", value: 18 },
-    { name: "Outros", value: 34 },
-  ];
-
-  function countImoveis() {
-    var total = 0;
-    store.getServices().forEach(function (service) {
-      var perimeters = store.getPerimeters(service.id);
-      if (perimeters.length) {
-        total += perimeters.length;
-      } else if (service.geometry) {
-        total += 1;
-      }
-    });
-    return total;
-  }
-
-  function countConcluidos() {
-    return store.getServices().filter(function (service) {
-      return store.getPerimeters(service.id).length > 0;
-    }).length;
-  }
-
-  function countPendentes() {
-    return store.getServices().filter(function (service) {
-      var perimeters = store.getPerimeters(service.id);
-      return !perimeters.length && !service.geometry;
-    }).length;
-  }
-
-  function serviceStatusCounts() {
-    var services = store.getServices();
-    var withPerimeter = 0;
-    var withGeometry = 0;
-    var empty = 0;
-    services.forEach(function (service) {
-      if (store.getPerimeters(service.id).length) withPerimeter += 1;
-      else if (service.geometry) withGeometry += 1;
-      else empty += 1;
-    });
-    return [
-      { label: "Com perímetro", value: withPerimeter, color: "#2d6a4f" },
-      { label: "Só geometria", value: withGeometry, color: "#40916c" },
-      { label: "Sem desenho", value: empty, color: "#94a3b8" },
-    ];
-  }
-
-  function buildAlerts() {
-    var alerts = [];
-    store.getServices().forEach(function (service) {
-      var code = store.getServiceCode(service.id);
-      var perimeters = store.getPerimeters(service.id);
-      if (!perimeters.length && !service.geometry) {
-        alerts.push({
-          text: code + " — Serviço sem perímetro ou geometria cadastrada.",
-          date: formatDateShort(service.createdAt),
-        });
-      }
-    });
-    if (!alerts.length) {
-      alerts.push({
-        text: "Nenhum alerta crítico no momento.",
-        date: formatDateShort(new Date().toISOString()),
-        muted: true,
-      });
-    }
-    return alerts.slice(0, 5);
-  }
-
-  function formatDateShort(iso) {
-    if (!iso) return "—";
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return "—";
-    return d.toLocaleDateString("pt-BR");
-  }
-
-  function formatDateLong() {
-    return new Date().toLocaleDateString("pt-BR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-  }
-
-  function renderKpis() {
-    setText("kpi-imoveis", countImoveis());
-    setText("kpi-servicos", store.getServices().length);
-    setText("kpi-pendentes", countPendentes());
-    setText("kpi-analises", countConcluidos());
-    setText("kpi-clientes", store.getClients().length);
-  }
+  var ENV_MAX_DAYS = 90;
+  var BACKUP_MAX_DAYS = 7;
+  var esc = C.esc;
 
   function setText(id, value) {
     var el = document.getElementById(id);
-    if (el) el.textContent = String(value);
+    if (el) el.textContent = value;
   }
 
-  function renderDonut() {
-    var segments = serviceStatusCounts();
-    var total = segments.reduce(function (sum, s) {
-      return sum + s.value;
-    }, 0);
-    var donut = document.getElementById("dash-donut");
-    var legend = document.getElementById("dash-donut-legend");
-    if (!donut || !legend) return;
+  function isActive(s) {
+    return s.stage !== "concluido";
+  }
 
-    if (!total) {
-      donut.style.background = "#e2e8f0";
-      legend.innerHTML = '<li>Nenhum serviço cadastrado</li>';
-      return;
-    }
+  function svcLink(s, secao) {
+    return "servico.html?id=" + encodeURIComponent(s.id) + (secao ? "&secao=" + secao : "");
+  }
 
-    var gradientParts = [];
-    var cursor = 0;
-    segments.forEach(function (seg) {
-      if (!seg.value) return;
-      var pct = (seg.value / total) * 100;
-      var next = cursor + pct;
-      gradientParts.push(seg.color + " " + cursor + "% " + next + "%");
-      cursor = next;
-    });
-    donut.style.background =
-      "conic-gradient(" + gradientParts.join(", ") + ")";
+  function clientName(s) {
+    var c = store.getClientById(s.clientId);
+    return c ? c.name : "—";
+  }
 
-    legend.innerHTML = segments
-      .filter(function (s) {
-        return s.value > 0;
-      })
-      .map(function (s) {
+  function renderKpis(services) {
+    var active = services.filter(isActive);
+    setText("kpi-ativos", active.length);
+    setText(
+      "kpi-atrasados",
+      active.filter(function (s) {
+        var n = C.daysUntil(s.dueDate);
+        return n !== null && n < 0;
+      }).length
+    );
+    setText(
+      "kpi-semana",
+      active.filter(function (s) {
+        var n = C.daysUntil(s.dueDate);
+        return n !== null && n >= 0 && n <= 7;
+      }).length
+    );
+    setText("kpi-exigencias", services.filter(function (s) { return s.stage === "exigencias"; }).length);
+    setText("kpi-concluidos", services.filter(function (s) { return s.stage === "concluido"; }).length);
+  }
+
+  function renderBarsList(elId, rows, linkBase) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    var max = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
+    el.innerHTML = rows
+      .map(function (r) {
         return (
-          "<li><span class=\"dash-donut-legend__swatch\" style=\"background:" +
-          s.color +
-          '"></span>' +
-          s.label +
-          " (" +
-          s.value +
-          ")</li>"
+          '<li><a href="' + linkBase + encodeURIComponent(r.id) + '" class="dash-stage">' +
+          '<span class="dash-stage__label">' + esc(r.label) + "</span>" +
+          '<span class="dash-stage__track"><span class="dash-stage__fill" style="width:' + (r.value / max) * 100 + "%;background:" + (r.color || "#2d6a4f") + '"></span></span>' +
+          '<span class="dash-stage__value">' + r.value + "</span></a></li>"
         );
       })
       .join("");
   }
 
-  function renderAlerts() {
-    var alerts = buildAlerts();
-    var list = document.getElementById("dash-alerts");
-    var badge = document.getElementById("dash-alerts-count");
-    if (!list) return;
-
-    var critical = alerts.filter(function (a) {
-      return !a.muted;
-    }).length;
-    if (badge) {
-      badge.textContent = String(critical);
-      badge.hidden = critical === 0;
+  function renderStages(services) {
+    renderBarsList(
+      "dash-stages",
+      store.STAGES.map(function (st) {
+        return {
+          id: st.id,
+          label: st.label,
+          color: st.color,
+          value: services.filter(function (s) { return s.stage === st.id; }).length,
+        };
+      }),
+      "servicos.html?etapa="
+    );
+    var types = store.PROCESS_TYPES.map(function (t) {
+      return { id: t.id, label: t.label, value: services.filter(function (s) { return s.processType === t.id && isActive(s); }).length };
+    }).filter(function (r) { return r.value > 0; });
+    if (!types.length) {
+      document.getElementById("dash-types").innerHTML = '<li class="dash-empty">Nenhum serviço ativo.</li>';
+    } else {
+      renderBarsList("dash-types", types, "servicos.html?tipo=");
     }
+  }
 
-    var icon =
-      '<svg class="dash-alert__icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>';
+  function buildAlerts(services) {
+    var alerts = [];
+    var R = window.VTRegistral;
 
+    services.forEach(function (s) {
+      var code = store.getServiceCode(s.id);
+      var title = code + " · " + s.name;
+      if (!isActive(s)) return;
+      var n = C.daysUntil(s.dueDate);
+      if (n !== null && n < 0) {
+        alerts.push({ level: "bad", title: title, text: "Prazo vencido há " + -n + " dia(s) (" + C.formatDate(s.dueDate) + ").", href: svcLink(s) });
+      } else if (n !== null && n <= 7) {
+        alerts.push({ level: "warn", title: title, text: "Prazo " + C.dueLabel(s.dueDate) + " (" + C.formatDate(s.dueDate) + ").", href: svcLink(s) });
+      }
+      if (s.stage === "exigencias") {
+        alerts.push({ level: "warn", title: title, text: "Processo em exigência — responder ao cartório/órgão.", href: svcLink(s, "registral") });
+      }
+      var geom = C.serviceGeometry(s);
+      var advanced = ["escritorio", "protocolado", "exigencias"].indexOf(s.stage) >= 0;
+      if (!geom && s.stage !== "orcamento") {
+        alerts.push({ level: "info", title: title, text: "Sem perímetro cadastrado.", href: svcLink(s, "limites") });
+      }
+      if (geom && advanced) {
+        var env = s.env && s.env.lastRun;
+        if (!env) {
+          alerts.push({ level: "info", title: title, text: "Análise ambiental ainda não executada.", href: svcLink(s, "ambiental") });
+        } else {
+          var age = -C.daysUntil(String(env.date).slice(0, 10));
+          if (age > ENV_MAX_DAYS) {
+            alerts.push({ level: "info", title: title, text: "Análise ambiental desatualizada (" + age + " dias).", href: svcLink(s, "ambiental") });
+          }
+        }
+      }
+      if (R) {
+        var ev = R.evaluate(store, s);
+        if (ev.diffPct !== null && Math.abs(ev.diffPct) > 5) {
+          alerts.push({
+            level: "warn",
+            title: title,
+            text: "Área medida difere " + C.fmtNum(ev.diffPct, 1) + "% da matrícula — avaliar retificação.",
+            href: svcLink(s, "registral"),
+          });
+        }
+        if ((s.stage === "protocolado" || s.stage === "escritorio") && ev.checklist.done < ev.checklist.total) {
+          alerts.push({
+            level: "info",
+            title: title,
+            text: "Documentos faltando: " + (ev.checklist.total - ev.checklist.done) + " de " + ev.checklist.total + " itens do checklist.",
+            href: svcLink(s, "registral"),
+          });
+        }
+      }
+    });
+
+    var carimbo = C.carimboDefaults();
+    if (services.length && !carimbo.empresa) {
+      alerts.push({ level: "info", title: "Carimbo", text: "Nenhuma empresa cadastrada no carimbo das plantas e laudos.", href: svcLink(services[0], "entregas") });
+    }
+    if (services.length) {
+      var last = C.lastBackupDate();
+      var days = last ? -C.daysUntil(last.slice(0, 10)) : null;
+      if (days === null || days > BACKUP_MAX_DAYS) {
+        alerts.push({
+          level: "warn",
+          title: "Backup",
+          text: days === null ? "Nenhum backup exportado ainda. Os dados ficam só neste navegador." : "Último backup há " + days + " dias.",
+          href: "#backup",
+        });
+      }
+    }
+    var order = { bad: 0, warn: 1, info: 2 };
+    alerts.sort(function (a, b) { return order[a.level] - order[b.level]; });
+    return alerts;
+  }
+
+  function renderAlerts(services) {
+    var list = document.getElementById("dash-alerts");
+    var alerts = buildAlerts(services);
+    setText("dash-alerts-count", alerts.length);
+    if (!alerts.length) {
+      list.innerHTML = '<li class="dash-empty">Nenhuma pendência.</li>';
+      return;
+    }
     list.innerHTML = alerts
       .map(function (a) {
         return (
-          '<li class="dash-alert">' +
-          (a.muted ? "" : icon) +
-          '<span class="dash-alert__text">' +
-          a.text +
-          "</span>" +
-          '<span class="dash-alert__date">' +
-          a.date +
-          "</span></li>"
+          '<li class="dash-alert dash-alert--' + a.level + '"><a href="' + a.href + '">' +
+          '<span class="dash-alert__icon" aria-hidden="true"></span>' +
+          '<span class="dash-alert__text"><b>' + esc(a.title) + "</b>" + esc(a.text) + "</span></a></li>"
+        );
+      })
+      .join("");
+    var b = list.querySelector('a[href="#backup"]');
+    if (b)
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        var box = document.querySelector(".dash-backup");
+        document.getElementById("dash-backup-export").focus();
+        box.classList.add("is-flash");
+        setTimeout(function () { box.classList.remove("is-flash"); }, 1500);
+      });
+  }
+
+  function stagePill(s) {
+    var st = store.stageInfo(s.stage);
+    return '<span class="dash-pill" style="background:' + st.color + "1f;color:" + st.color + '">' + esc(st.label) + "</span>";
+  }
+
+  function renderDeadlines(services) {
+    var el = document.getElementById("dash-deadlines");
+    var rows = services
+      .filter(function (s) { return isActive(s) && s.dueDate; })
+      .sort(function (a, b) { return String(a.dueDate).localeCompare(String(b.dueDate)); })
+      .slice(0, 8);
+    if (!rows.length) {
+      el.innerHTML = '<li class="dash-empty">Nenhum serviço com prazo definido. Defina o prazo na ficha do serviço.</li>';
+      return;
+    }
+    el.innerHTML = rows
+      .map(function (s) {
+        var n = C.daysUntil(s.dueDate);
+        var cls = n < 0 ? "is-late" : n <= 7 ? "is-soon" : "";
+        return (
+          '<li><a href="' + svcLink(s) + '" class="dash-row">' +
+          '<span class="dash-row__date ' + cls + '"><b>' + C.formatDate(s.dueDate).slice(0, 5) + "</b><small>" + esc(C.dueLabel(s.dueDate)) + "</small></span>" +
+          '<span class="dash-row__main"><b>' + esc(s.name) + "</b><small>" + esc(clientName(s)) + " · " + esc(store.processTypeLabel(s.processType)) + "</small></span>" +
+          stagePill(s) + "</a></li>"
         );
       })
       .join("");
   }
 
-  function renderBars() {
-    var container = document.getElementById("dash-bars");
-    if (!container) return;
-    var max = Math.max.apply(
-      null,
-      MUNICIPALITIES.map(function (m) {
-        return m.value;
+  function renderRecent(services) {
+    var el = document.getElementById("dash-recent");
+    var rows = services
+      .slice()
+      .sort(function (a, b) {
+        return String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt));
       })
-    );
-    container.innerHTML = MUNICIPALITIES.map(function (m) {
-      var h = Math.round((m.value / max) * 100);
-      return (
-        '<div class="dash-bar-col">' +
-        '<span class="dash-bar-col__value">' +
-        m.value +
-        "</span>" +
-        '<div class="dash-bar-col__track"><div class="dash-bar-col__fill" style="height:' +
-        h +
-        '%"></div></div>' +
-        '<span class="dash-bar-col__label">' +
-        m.name +
-        "</span></div>"
-      );
-    }).join("");
+      .slice(0, 8);
+    if (!rows.length) {
+      el.innerHTML = '<li class="dash-empty">Nenhum serviço cadastrado. Comece em <a href="index.html">+ Novo serviço</a>.</li>';
+      return;
+    }
+    el.innerHTML = rows
+      .map(function (s) {
+        return (
+          '<li><a href="' + svcLink(s) + '" class="dash-row">' +
+          '<span class="dash-row__code">' + esc(store.getServiceCode(s.id)) + "</span>" +
+          '<span class="dash-row__main"><b>' + esc(s.name) + "</b><small>" + esc(clientName(s)) +
+          (s.municipality ? " · " + esc(s.municipality) : "") + " · " + C.formatDate(s.updatedAt || s.createdAt) + "</small></span>" +
+          stagePill(s) + "</a></li>"
+        );
+      })
+      .join("");
   }
 
-  function renderModules() {
-    var list = document.getElementById("dash-modules");
-    if (!list) return;
-    list.innerHTML = MODULES.map(function (mod) {
-      var cls = mod.pct >= 80 ? "" : mod.pct >= 60 ? "is-warn" : "is-low";
-      return (
-        '<li class="dash-module">' +
-        '<span class="dash-module__name">' +
-        mod.name +
-        "</span>" +
-        '<span class="dash-module__pct">' +
-        mod.pct +
-        "%</span>" +
-        '<div class="dash-module__bar"><span' +
-        (cls ? ' class="' + cls + '"' : "") +
-        ' style="width:' +
-        mod.pct +
-        '%"></span></div></li>'
-      );
-    }).join("");
-  }
-
-  function initMap() {
+  function initMap(services) {
     var mapEl = document.getElementById("dash-map");
     if (!mapEl || typeof L === "undefined") return;
 
-    var map = L.map(mapEl, {
-      zoomControl: true,
-      attributionControl: true,
-    }).setView([-27.25, -50.95], 7);
-
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    var map = L.map(mapEl, { zoomControl: true, attributionControl: true }).setView([-27.17, -48.6], 10);
+    var osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
+    var sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19,
-      attribution: "&copy; OpenStreetMap",
-    }).addTo(map);
+      attribution: "Esri World Imagery",
+    });
+    osm.addTo(map);
+    L.control.layers({ Mapa: osm, "Satélite": sat }, null, { position: "topright" }).addTo(map);
 
     var bounds = [];
-    store.getServices().forEach(function (service) {
-      var perimeters = store.getPerimeters(service.id);
-      var hasPerimeter = perimeters.length > 0;
-      var geoms = hasPerimeter
-        ? perimeters.filter(function (p) {
-            return p.geometry;
-          })
-        : service.geometry
-          ? [{ geometry: service.geometry }]
-          : [];
-
-      geoms.forEach(function (item) {
-        var ring = item.geometry && item.geometry.coordinates && item.geometry.coordinates[0];
-        if (!ring || !ring.length) return;
-        var latlngs = ring.map(function (c) {
-          return [c[1], c[0]];
-        });
-        L.polygon(latlngs, {
-          color: hasPerimeter ? "#2d6a4f" : "#eab308",
-          weight: 2,
-          fillOpacity: 0.2,
-        }).addTo(map);
-        latlngs.forEach(function (ll) {
-          bounds.push(ll);
-        });
+    var count = 0;
+    services.forEach(function (s) {
+      var st = store.stageInfo(s.stage);
+      var pers = (s.perimeters || []).filter(function (p) { return p.geometry && p.geometry.coordinates; });
+      if (!pers.length && s.geometry && s.geometry.coordinates) pers = [{ geometry: s.geometry }];
+      pers.forEach(function (p) {
+        var ring = p.geometry.coordinates[0];
+        if (!ring || ring.length < 3) return;
+        var latlngs = ring.map(function (c) { return [c[1], c[0]]; });
+        count++;
+        L.polygon(latlngs, { color: st.color, weight: 2, fillOpacity: 0.25 })
+          .bindPopup(
+            "<b>" + esc(store.getServiceCode(s.id) + " · " + s.name) + "</b><br>" + esc(clientName(s)) + "<br>" +
+              esc(st.label) + (s.dueDate ? " · prazo " + C.formatDate(s.dueDate) : "") +
+              '<br><a href="' + svcLink(s) + '">Abrir serviço →</a>'
+          )
+          .addTo(map);
+        latlngs.forEach(function (ll) { bounds.push(ll); });
       });
     });
+    setText("dash-map-count", count ? "(" + count + ")" : "");
+    var legend = document.getElementById("dash-map-legend");
+    legend.innerHTML = store.STAGES.filter(function (st) {
+      return services.some(function (s) { return s.stage === st.id; });
+    }).map(function (st) {
+      return '<li><span class="dash-map-legend__dot" style="background:' + st.color + '"></span> ' + esc(st.label) + "</li>";
+    }).join("");
 
-    if (bounds.length) {
-      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
-    }
+    if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+    setTimeout(function () { map.invalidateSize(); }, 100);
+  }
 
-    setTimeout(function () {
-      map.invalidateSize();
-    }, 100);
+  function fmtBytes(b) {
+    if (!b) return "0 KB";
+    if (b < 1024 * 1024) return (b / 1024).toFixed(0) + " KB";
+    return (b / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+  }
+
+  function renderBackupInfo() {
+    var last = C.lastBackupDate();
+    setText("dash-backup-info", last ? "Último: " + C.formatDate(last) : "Nenhum backup exportado ainda.");
+    store.storageUsage().then(function (u) {
+      setText(
+        "dash-backup-usage",
+        "Dados: " + fmtBytes(u.localBytes) + " de ~5 MB" + (u.usage ? " · arquivos e camadas: " + fmtBytes(Math.max(0, u.usage - u.localBytes)) : "")
+      );
+    });
+  }
+
+  function initBackup() {
+    var exp = document.getElementById("dash-backup-export");
+    var imp = document.getElementById("dash-backup-import");
+    exp.addEventListener("click", function () {
+      exp.disabled = true;
+      exp.textContent = "Gerando…";
+      C.exportBackup()
+        .then(function () {
+          renderBackupInfo();
+          refresh();
+        })
+        .catch(function (err) {
+          alert("Falha ao gerar backup: " + (err && err.message ? err.message : err));
+        })
+        .finally(function () {
+          exp.disabled = false;
+          exp.textContent = "Exportar";
+        });
+    });
+    imp.addEventListener("change", function () {
+      var f = imp.files && imp.files[0];
+      imp.value = "";
+      if (!f) return;
+      if (!confirm('Restaurar o backup "' + f.name + '"?\n\nTODOS os dados atuais deste navegador (serviços, clientes, documentos, carimbo e camadas) serão substituídos.')) return;
+      C.importBackupFile(f)
+        .then(function (r) {
+          alert("Backup restaurado: " + r.services + " serviço(s), " + r.clients + " cliente(s), " + r.files + " arquivo(s).");
+          location.reload();
+        })
+        .catch(function (err) {
+          alert("Não foi possível restaurar: " + (err && err.message ? err.message : err));
+        });
+    });
+  }
+
+  function renderModules(services) {
+    var el = document.getElementById("dash-mods");
+    var M = window.VTModules;
+    if (!el || !M) return;
+    var active = services.filter(isActive);
+    el.innerHTML = M.ORDER.map(function (id) {
+      var m = M.MODULES[id];
+      var c = { bad: 0, warn: 0, ok: 0, na: 0 };
+      active.forEach(function (s) { c[M.status(store, s, id).state]++; });
+      return (
+        '<a class="dash-mod" href="servico.html?secao=' + m.secao + '" style="--mod:' + m.color + '">' +
+        '<span class="dash-mod__title">' + esc(m.title) + "</span>" +
+        '<span class="dash-mod__counts">' +
+        '<span class="dash-mod__c dash-mod__c--bad" title="Restrição / pendência">' + c.bad + " pendente</span>" +
+        '<span class="dash-mod__c dash-mod__c--warn" title="Atenção">' + c.warn + " atenção</span>" +
+        '<span class="dash-mod__c dash-mod__c--ok" title="Conforme">' + c.ok + " ok</span>" +
+        '<span class="dash-mod__c dash-mod__c--na" title="Sem dados">' + c.na + " sem dados</span>" +
+        "</span><span class=\"dash-mod__go\">Abrir módulo ›</span></a>"
+      );
+    }).join("");
+  }
+
+  function refresh() {
+    var services = store.getServices();
+    renderModules(services);
+    renderKpis(services);
+    renderStages(services);
+    renderAlerts(services);
+    renderDeadlines(services);
+    renderRecent(services);
   }
 
   function init() {
     var dateEl = document.getElementById("dash-date");
-    if (dateEl) dateEl.textContent = formatDateLong();
-
-    renderKpis();
-    renderDonut();
-    renderAlerts();
-    renderBars();
-    renderModules();
-    initMap();
+    if (dateEl) {
+      dateEl.textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    }
+    refresh();
+    initMap(store.getServices());
+    initBackup();
+    renderBackupInfo();
 
     var logout = document.getElementById("btn-logout");
     if (logout && window.VTAuth) {

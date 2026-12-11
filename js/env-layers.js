@@ -451,7 +451,7 @@
       analysis: true,
       severity: "info",
       nameFields: ["cod_imovel"],
-      detailFields: ["ind_status", "des_condic", "num_area"],
+      detailFields: ["status_imovel", "condicao", "area", "ind_status", "des_condic", "num_area"],
     },
     pamgiaLayer({
       id: "sigef_privado",
