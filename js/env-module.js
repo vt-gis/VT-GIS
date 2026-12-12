@@ -1007,16 +1007,94 @@
       );
     }
 
+    var REPORT_MAPS = ["localizacao", "app", "uc", "restricoes", "decl_pct", "uso_solo", "inundacao"];
+
+    function centerUtm(per) {
+      try {
+        var c = global.turf.centroid({ type: "Feature", geometry: per.geometry, properties: {} }).geometry.coordinates;
+        var zone = Math.floor((c[0] + 180) / 6) + 1;
+        var xy = global.proj4("EPSG:4326", "+proj=utm +zone=" + zone + " +south +ellps=GRS80 +units=m +no_defs", c);
+        return [xy[0], xy[1], zone];
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function buildModernReport(maps) {
+      var svc = store.getServiceById(serviceId) || {};
+      return global.VTEnvReport.build({
+        analysis: lastAnalysis,
+        maps: maps || [],
+        service: svc,
+        client: svc.clientId ? store.getClientById(svc.clientId) : null,
+        code: store.getServiceCode(serviceId),
+        carimbo: global.VTCommon ? global.VTCommon.carimboDefaults() : null,
+        logoUrl: new URL("assets/logo.png", window.location.href).href,
+        centerUtm: lastAnalysis.perimeter ? centerUtm(lastAnalysis.perimeter) : null,
+      });
+    }
+
     reportBtn.addEventListener("click", function () {
       if (!lastAnalysis) return;
-      var w = window.open("", "_blank");
-      if (!w) {
-        downloadText("relatorio-ambiental.html", reportHtml(), "text/html");
+      if (!global.VTEnvReport) {
+        var w0 = window.open("", "_blank");
+        if (!w0) return downloadText("relatorio-ambiental.html", reportHtml(), "text/html");
+        w0.document.write(reportHtml());
+        w0.document.close();
         return;
       }
-      w.document.open();
-      w.document.write(reportHtml());
-      w.document.close();
+      // Abre a janela já no clique (senão o navegador bloqueia) e preenche depois.
+      var w = window.open("", "_blank");
+      if (w) {
+        w.document.write(
+          '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Gerando relatório…</title></head>' +
+            '<body style="font-family:Segoe UI,Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0fdf4;color:#14532d">' +
+            '<div style="text-align:center"><div style="font-size:20px;font-weight:700;margin-bottom:8px">Gerando relatório de restrições ambientais…</div>' +
+            '<div id="msg" style="font-size:14px;color:#166534">Preparando os mapas</div></div></body></html>'
+        );
+      }
+      reportBtn.disabled = true;
+      var label = reportBtn.textContent;
+      function say(t) {
+        reportBtn.textContent = t;
+        try {
+          var el = w && w.document.getElementById("msg");
+          if (el) el.textContent = t;
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      var job = global.VTEnvPranchas && lastAnalysis.perimeter
+        ? global.VTEnvPranchas.renderReportMaps({
+            perimeter: lastAnalysis.perimeter,
+            themes: REPORT_MAPS,
+            cover: { w: 2400, h: 790 },
+            appParams: {
+              riverWidth: envState.riverWidth || 30,
+              lakeWidth: envState.lakeWidth || 50,
+              includeTemporary: envState.includeTemporary !== false,
+            },
+            onProgress: function (i, n, t) {
+              say(i < n ? "Gerando mapa " + (i + 1) + " de " + n + ": " + t : "Montando o relatório…");
+            },
+          }).then(function (r) { return r.maps; })
+        : Promise.resolve([]);
+      job
+        .catch(function () { return []; })
+        .then(function (maps) {
+          var html = buildModernReport(maps);
+          if (w && !w.closed) {
+            w.document.open();
+            w.document.write(html);
+            w.document.close();
+          } else {
+            downloadText("Relatorio-ambiental-" + store.getServiceCode(serviceId) + ".html", html, "text/html");
+          }
+        })
+        .finally(function () {
+          reportBtn.textContent = label;
+          reportBtn.disabled = false;
+        });
     });
 
     exportBtn.addEventListener("click", function () {

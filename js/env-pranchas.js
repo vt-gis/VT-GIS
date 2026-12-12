@@ -82,6 +82,40 @@
     return null;
   }
 
+  /** Proxy online (Supabase) para quem está logado: baixa a imagem com o token e devolve um blob local. */
+  function cloudProxyBase() {
+    var cfg = window.VT_CLOUD_CONFIG;
+    var C = window.VTCloud;
+    if (!cfg || !C || !C.hasSession || !C.hasSession()) return null;
+    return cfg.url.replace(/\/+$/, "") + "/functions/v1/geo-proxy?url=";
+  }
+
+  function loadProxiedImage(url) {
+    var p = proxyUrl(url);
+    if (p) return loadImage(p, true);
+    var base = cloudProxyBase();
+    if (!base) return Promise.resolve(null);
+    return window.VTCloud.client.auth
+      .getSession()
+      .then(function (res) {
+        var token = res && res.data && res.data.session ? res.data.session.access_token : "";
+        return fetch(base + encodeURIComponent(url), {
+          headers: { Authorization: "Bearer " + token, apikey: window.VT_CLOUD_CONFIG.key },
+        });
+      })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.blob();
+      })
+      .then(function (b) {
+        if (!/^image\//.test(b.type || "image/png")) throw new Error("not image");
+        return loadImage(URL.createObjectURL(b), false);
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
   function safe(fn, fallback) {
     try {
       var r = fn();
@@ -259,6 +293,16 @@
     ctx.restore();
   }
 
+  function ringCenterPx(view, ring, n) {
+    var x = 0, y = 0;
+    for (var i = 0; i < n; i += 1) {
+      var q = view.px(ring[i][0], ring[i][1]);
+      x += q[0];
+      y += q[1];
+    }
+    return [x / n, y / n];
+  }
+
   function drawPerimeter(ctx, view, per, opts) {
     var g = per.geometry;
     drawGeometry(ctx, view, g, { stroke: "#ffffff", width: 9 });
@@ -280,7 +324,16 @@
         ctx.strokeStyle = "#5b1426";
         ctx.stroke();
         if (opts.labels && n <= 60 && !crowded) {
-          haloText(ctx, "V" + (i + 1), p[0] + 18, p[1] - 18, 30, "#fff", "left");
+          var lbl = (opts.numberOnly ? "" : "V") + (i + 1);
+          if (opts.outward) {
+            var cxy = ringCenterPx(view, ring, n);
+            var dx = p[0] - cxy[0], dy = p[1] - cxy[1];
+            var len = Math.sqrt(dx * dx + dy * dy) || 1;
+            var off = 34;
+            haloText(ctx, lbl, p[0] + (dx / len) * off, p[1] + (dy / len) * off, opts.labelSize || 30, "#fff", dx >= 0 ? "left" : "right", true);
+          } else {
+            haloText(ctx, lbl, p[0] + 18, p[1] - 18, opts.labelSize || 30, "#fff", "left");
+          }
           labelled.push(p);
         }
       }
@@ -386,18 +439,14 @@
       "&srs=EPSG:3857&layers=" + encodeURIComponent(layers) +
       "&bbox=" + [view.minX, view.minY, view.maxX, view.maxY].join(",") +
       "&width=" + w + "&height=" + h;
-    var p = proxyUrl(url);
-    if (!p) return Promise.resolve(null);
-    return loadImage(p, true);
+    return loadProxiedImage(url);
   }
 
   function fetchLegendImage(layer) {
     var url =
       IMA_WMS + "?service=WMS&version=1.1.1&request=GetLegendGraphic&format=image%2Fpng&width=28&height=22" +
       "&legend_options=fontName:Arial;fontSize:13;fontAntiAliasing:true;dpi:180&layer=" + encodeURIComponent(layer);
-    var p = proxyUrl(url);
-    if (!p) return Promise.resolve(null);
-    return loadImage(p, true);
+    return loadProxiedImage(url);
   }
 
   /* ------------------------------------------------------------------ */
@@ -723,7 +772,8 @@
     ctx.font = "34px " + FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    for (var k = 0; k <= 4; k += 1) {
+    var step = seg < 120 ? 2 : 1;
+    for (var k = 0; k <= 4; k += step) {
       var v = (total * k) / 4;
       var label = km ? fmtNum(v / 1000, v % 1000 ? 1 : 0) : fmtNum(v, v % 1 ? 1 : 0);
       if (k === 4) label += km ? " km" : " m";
@@ -1299,6 +1349,7 @@
         }, colors, dem.shade);
         var labels = ["0 – 25°", "25 – 45° (uso restrito, art. 11)", "Acima de 45° (APP, art. 4º, V)"];
         return {
+          stats: { kind: "declividade_graus", labels: labels, areas: areas, colors: colors },
           legend: PER_ITEMS(per).concat([{ kind: "header", label: "Declividade em graus" }]).concat(colors.map(function (c, i) {
             return { kind: "fill", label: labels[i] + " — " + fmtM2(areas[i]), color: c, alpha: 0.9 };
           })),
@@ -1318,6 +1369,7 @@
         }, colors, dem.shade);
         var labels = ["0 – 3% (Plano)", "3 – 8% (Suave ondulado)", "8 – 20% (Ondulado)", "20 – 45% (Forte ondulado)", "45 – 75% (Montanhoso)", "Acima de 75% (Escarpado)"];
         return {
+          stats: { kind: "declividade_pct", labels: labels, areas: areas, colors: colors },
           legend: PER_ITEMS(per).concat([{ kind: "header", label: "Declividade em porcentagem" }]).concat(colors.map(function (c, i) {
             return { kind: "fill", label: labels[i] + " — " + fmtM2(areas[i]), color: c, alpha: 0.9 };
           })),
@@ -1398,19 +1450,43 @@
         });
     },
 
-    uso_solo: function (ctx, view, data, per) {
-      return Promise.all([fetchWmsImage(view, "fatma:ft_mapbiomas2018", 1.5), fetchLegendImage("fatma:ft_mapbiomas2018")]).then(function (r) {
+    uso_solo: function (ctx, view, data, per, perFeature) {
+      return Promise.all([
+        fetchWmsImage(view, "fatma:ft_mapbiomas2018", 2),
+        fetchLegendImage("fatma:ft_mapbiomas2018"),
+        fetchMapbiomasLegend(),
+      ]).then(function (r) {
         var items = PER_ITEMS(per);
+        var stats = null;
         if (r[0]) {
           ctx.save();
           ctx.globalAlpha = 0.62;
           ctx.drawImage(r[0], view.frame.x, view.frame.y, view.frame.w, view.frame.h);
           ctx.restore();
+          var cls = classifyRaster(r[0], view, per, perFeature, r[2]);
+          if (cls) {
+            items.push({ kind: "header", label: "Classes de uso e cobertura" });
+            cls.frame.forEach(function (c) {
+              items.push({
+                kind: "fill",
+                color: c.color,
+                alpha: 0.75,
+                label: c.label + (c.inside > 0 ? " — " + fmtM2(c.inside) + " no imóvel" : ""),
+              });
+            });
+            stats = {
+              kind: "uso_solo",
+              labels: cls.inside.map(function (c) { return c.label; }),
+              areas: cls.inside.map(function (c) { return c.inside; }),
+              colors: cls.inside.map(function (c) { return c.color; }),
+            };
+          } else if (r[1]) {
+            items.push({ kind: "image", img: r[1] });
+          }
         } else {
-          items.push({ kind: "header", label: "Camada indisponível sem proxy" });
+          items.push({ kind: "header", label: "Camada indisponível (entre com sua conta ou use o iniciar.bat)" });
         }
-        if (r[1]) items.push({ kind: "image", img: r[1] });
-        return { legend: items, base: ["Uso do solo: MapBiomas 2018 (IMA/SC)"] };
+        return { legend: items, base: ["Uso do solo: MapBiomas 2018 (IMA/SC)"], stats: stats };
       });
     },
   };
@@ -1799,7 +1875,270 @@
     return { refresh: refresh };
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Mapas para o relatório (só o mapa, sem carimbo)                     */
+  /* ------------------------------------------------------------------ */
+
+  /* Legenda do MapBiomas (cores e nomes das classes), lida do GeoServer do IMA. */
+  var MAPBIOMAS_FALLBACK = [
+    ["Formação Florestal", "#006400"], ["Mangue", "#687537"], ["Floresta Plantada", "#935132"],
+    ["Formação Campestre - Campos", "#B8AF4F"], ["Outra Formação não Florestal", "#BDB76B"], ["Pastagem", "#FFD966"],
+    ["Cultivo Anual e Perene - Agricultura", "#D5A6BD"], ["Mosaico de Agricultura ou Pastagem", "#FFEFC3"],
+    ["Praia e Duna", "#DD7E6B"], ["Infraestrutura Urbana", "#AF2A2A"], ["Outra Área não Vegetada", "#FF99FF"],
+    ["Mineração", "#8A2BE2"], ["Apicum", "#968C46"], ["Rio, Lago e Oceano", "#0000FF"],
+  ];
+  var mapbiomasLegendCache = null;
+
+  function hexRgb(h) {
+    h = String(h || "").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function fetchMapbiomasLegend() {
+    if (mapbiomasLegendCache) return mapbiomasLegendCache;
+    var url = IMA_WMS + "?service=WMS&version=1.1.1&request=GetLegendGraphic&format=application/json&layer=fatma:ft_mapbiomas2018";
+    var entries = [];
+    function walk(o) {
+      if (!o || typeof o !== "object") return;
+      if (Array.isArray(o)) return o.forEach(walk);
+      if (o.symbolizers && (o.title || o.name)) {
+        o.symbolizers.forEach(function (sy) {
+          var k = sy && Object.keys(sy)[0];
+          var fill = k && sy[k] && sy[k].fill;
+          if (fill) entries.push({ label: String(o.title || o.name).replace(/^[\d.]+\s+/, ""), color: fill });
+        });
+        return;
+      }
+      if (o.color && (o.label || o.quantity !== undefined) && /^#?[0-9a-f]{3,6}$/i.test(String(o.color))) {
+        entries.push({ label: String(o.label || "Classe " + o.quantity), color: "#" + String(o.color).replace("#", "") });
+      }
+      Object.keys(o).forEach(function (k) { walk(o[k]); });
+    }
+    mapbiomasLegendCache = (ENV.proxyAvailable() ? ENV.fetchJson(url, false) : Promise.reject(new Error("sem proxy")))
+      .then(function (j) {
+        walk(j);
+        entries = entries.filter(function (e) { return !/^(nodata|sem dado|no data)/i.test(e.label); });
+        if (!entries.length) throw new Error("legenda vazia");
+        return entries;
+      })
+      .catch(function () {
+        return MAPBIOMAS_FALLBACK.map(function (e) { return { label: e[0], color: e[1] }; });
+      });
+    return mapbiomasLegendCache;
+  }
+
+  /** Classifica os pixels do raster por cor (legenda) e mede a área de cada classe dentro do imóvel. */
+  function classifyRaster(img, view, per, perFeature, legend) {
+    try {
+      var w = img.naturalWidth || img.width;
+      var h = img.naturalHeight || img.height;
+      if (!w || !h || !legend || !legend.length) return null;
+      var c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      var cx = c.getContext("2d", { willReadFrequently: true });
+      cx.drawImage(img, 0, 0, w, h);
+      var px = cx.getImageData(0, 0, w, h).data;
+      var m = document.createElement("canvas");
+      m.width = w;
+      m.height = h;
+      var mx = m.getContext("2d", { willReadFrequently: true });
+      var sx = w / view.frame.w;
+      var sy = h / view.frame.h;
+      mx.fillStyle = "#000";
+      var polys = per.geometry.type === "MultiPolygon" ? per.geometry.coordinates : [per.geometry.coordinates];
+      mx.beginPath();
+      polys.forEach(function (poly) {
+        poly.forEach(function (ring) {
+          ring.forEach(function (pt, i) {
+            var q = view.px(pt[0], pt[1]);
+            var X = (q[0] - view.frame.x) * sx;
+            var Y = (q[1] - view.frame.y) * sy;
+            if (i) mx.lineTo(X, Y); else mx.moveTo(X, Y);
+          });
+          mx.closePath();
+        });
+      });
+      mx.fill("evenodd");
+      var mask = mx.getImageData(0, 0, w, h).data;
+      var pal = legend.map(function (e) { return hexRgb(e.color); });
+      var frameCount = legend.map(function () { return 0; });
+      var inCount = legend.map(function () { return 0; });
+      var inTotal = 0;
+      var memo = {};
+      for (var i = 0; i < px.length; i += 4) {
+        var inside = mask[i + 3] > 127;
+        if (inside) inTotal += 1;
+        if (px[i + 3] < 100) continue;
+        var key = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
+        var k = memo[key];
+        if (k === undefined) {
+          var best = -1;
+          var bd = 2600;
+          for (var j = 0; j < pal.length; j += 1) {
+            var dr = px[i] - pal[j][0], dg = px[i + 1] - pal[j][1], db = px[i + 2] - pal[j][2];
+            var d = dr * dr + dg * dg + db * db;
+            if (d < bd) { bd = d; best = j; }
+          }
+          k = memo[key] = best;
+        }
+        if (k < 0) continue;
+        frameCount[k] += 1;
+        if (inside) inCount[k] += 1;
+      }
+      c.width = c.height = m.width = m.height = 0;
+      var perArea = turf.area(perFeature);
+      var totalFrame = frameCount.reduce(function (a, b) { return a + b; }, 0);
+      if (!totalFrame) return null;
+      var list = legend.map(function (e, j) {
+        return {
+          label: e.label,
+          color: e.color,
+          frame: frameCount[j],
+          inside: inTotal ? (inCount[j] / inTotal) * perArea : 0,
+        };
+      });
+      return {
+        frame: list
+          .filter(function (e) { return e.frame / totalFrame > 0.004 || e.inside > 0; })
+          .sort(function (a, b) { return b.frame - a.frame; }),
+        inside: list
+          .filter(function (e) { return e.inside > 0.5; })
+          .sort(function (a, b) { return b.inside - a.inside; }),
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var MAP_W = 2200;
+  var MAP_H = 1800;
+
+  function drawMapOverlays(ctx, view) {
+    // Norte (canto superior direito) e escala (canto inferior esquerdo) sobre fundo branco.
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(view.frame.w - 110, 120, 82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(30, view.frame.h - 130, 620, 100);
+    ctx.restore();
+    drawNorth(ctx, view.frame.w - 110, 135, 120);
+    drawScale(ctx, view, 340, view.frame.h - 70, 540);
+  }
+
+  function renderMapOnce(theme, per, perFeature, view, data, opts) {
+    var canvas = document.createElement("canvas");
+    canvas.width = view.frame.w;
+    canvas.height = view.frame.h;
+    var ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#dfe7d8";
+    ctx.fillRect(0, 0, view.frame.w, view.frame.h);
+    return drawTiles(ctx, view, ESRI)
+      .then(function () {
+        return THEME_RENDER[theme.id](ctx, view, data, per, perFeature, opts);
+      })
+      .then(function (res) {
+        drawPerimeter(ctx, view, per, {
+          vertices: theme.id === "localizacao" && !opts.coverMap,
+          labels: theme.id === "localizacao" && !opts.coverMap,
+          outward: true,
+          numberOnly: false,
+          labelSize: 40,
+        });
+        if (opts.coverMap) {
+          var cc = turf.centroid(perFeature).geometry.coordinates;
+          var cp = view.px(cc[0], cc[1]);
+          var bb = turf.bbox(perFeature);
+          var a1 = view.px(bb[0], bb[1]);
+          var a2 = view.px(bb[2], bb[3]);
+          var rr = Math.max(46, Math.sqrt(Math.pow(a2[0] - a1[0], 2) + Math.pow(a2[1] - a1[1], 2)) / 2 + 26);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cp[0], cp[1], rr, 0, Math.PI * 2);
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = "rgba(255,255,255,0.9)";
+          ctx.stroke();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = "#dc2626";
+          ctx.stroke();
+          ctx.restore();
+          haloText(ctx, (per.name || "Imóvel"), cp[0] + rr + 16, cp[1] - rr * 0.6, 40, "#fff", "left", true);
+        }
+        drawMapOverlays(ctx, view);
+        var px = ctx.getImageData(4, 4, 1, 1).data;
+        var blank = px[3] === 0 || (px[0] < 10 && px[1] < 10 && px[2] < 10);
+        if (blank) throw new Error("blank");
+        var jpeg = canvas.toDataURL("image/jpeg", 0.86);
+        canvas.width = 0;
+        canvas.height = 0;
+        return {
+          id: theme.id,
+          title: theme.label,
+          jpeg: jpeg,
+          legend: (res && res.legend) || [],
+          quadro: (res && res.quadro) || null,
+          base: (res && res.base) || [],
+          stats: (res && res.stats) || null,
+        };
+      });
+  }
+
+  /**
+   * Gera os mapas temáticos usados no relatório ambiental.
+   * opts: { perimeter, themes: [ids], appParams, onProgress }
+   */
+  function renderReportMaps(opts) {
+    var per = opts.perimeter;
+    var perFeature = AN.perimeterFeature(per.geometry);
+    if (!perFeature) return Promise.reject(new Error("Perímetro inválido."));
+    var view = makeView(perFeature, { x: 0, y: 0, w: MAP_W, h: MAP_H });
+    var data = makeLoader(perFeature, view);
+    var themes = THEMES.filter(function (t) { return opts.themes.indexOf(t.id) !== -1; });
+    var progress = opts.onProgress || function () {};
+    var out = [];
+    var chain = Promise.resolve();
+    themes.forEach(function (t, i) {
+      chain = chain.then(function () {
+        progress(i, themes.length, t.label);
+        var attempt = function (n) {
+          return renderMapOnce(t, per, perFeature, view, data, opts).catch(function (err) {
+            if (n < 3 && err && err.message === "blank") {
+              return new Promise(function (r) { setTimeout(r, 700 * n); }).then(function () { return attempt(n + 1); });
+            }
+            throw err;
+          });
+        };
+        return attempt(1)
+          .then(function (m) { out.push(m); })
+          .catch(function (err) {
+            out.push({ id: t.id, title: t.label, error: err && err.message ? err.message : String(err) });
+          });
+      });
+    });
+    if (opts.cover) {
+      chain = chain.then(function () {
+        // Mapa de situação para a capa: enquadramento mais amplo, no formato exato do quadro.
+        var ext = turf.bbox(perFeature);
+        var diag = turf.distance([ext[0], ext[1]], [ext[2], ext[3]], { units: "meters" });
+        var ctxFeature = turf.buffer(perFeature, Math.max(700, diag * 3), { units: "meters" });
+        var cv = makeView(ctxFeature, { x: 0, y: 0, w: opts.cover.w, h: opts.cover.h });
+        return renderMapOnce({ id: "localizacao", label: "Situação" }, per, perFeature, cv, data, { coverMap: true })
+          .then(function (m) { m.id = "capa"; out.push(m); })
+          .catch(function () { /* sem mapa de capa */ });
+      });
+    }
+    return chain.then(function () {
+      progress(themes.length, themes.length, "");
+      return { maps: out, notes: data.notes, view: { zone: view.zone, center: view.center } };
+    });
+  }
+
   global.VTEnvPranchas = {
+    renderReportMaps: renderReportMaps,
     THEMES: THEMES,
     generate: generate,
     toPdf: toPdf,
