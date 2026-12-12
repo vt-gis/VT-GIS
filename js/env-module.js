@@ -433,7 +433,7 @@
               '<span class="env-layer__swatch" style="--sw:' + l.color + '"></span>' +
               '<span class="env-layer__text"><span class="env-layer__label">' + esc(l.label) + "</span>" +
               '<span class="env-layer__source">' + esc(l.source) +
-              (needsProxy ? ' · <span class="env-layer__tag' + (proxyOk ? "" : " is-warn") + '" title="A consulta vetorial desta fonte usa o proxy">' + (proxyOk ? "via proxy" : "análise requer proxy") + "</span>" : "") +
+              (needsProxy ? ' · <span class="env-layer__tag' + (proxyOk ? "" : " is-warn") + '" title="A consulta vetorial desta fonte usa o proxy">' + (proxyOk ? "via VT GIS" : "análise requer login") + "</span>" : "") +
               (l.computed && !appResult ? ' · <span class="env-layer__tag">calcule abaixo</span>' : "") +
               "</span></span></label>" +
               '<button type="button" class="env-layer__more" data-more="' + l.id + '" title="Detalhes, legenda e transparência" aria-label="Detalhes">⋯</button>' +
@@ -558,11 +558,15 @@
       var ok = ENV.proxyAvailable();
       proxyChip.className = "env-proxy-chip " + (ok ? "is-ok" : "is-warn");
       proxyChip.textContent = ok
-        ? ENV.getCustomProxy() ? "Proxy online ativo" : "Servidor local com proxy ativo"
-        : "Sem proxy — fontes do IMA só como imagem";
+        ? ENV.getCustomProxy()
+          ? "Proxy personalizado ativo"
+          : /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+          ? "Servidor local com proxy ativo"
+          : "Consultas oficiais via VT GIS (online)"
+        : "Entre com sua conta para consultar IMA e DECEA";
       proxyChip.title = ok
         ? "Consultas vetoriais a fontes sem CORS (IMA/SC) passam pelo proxy."
-        : "Abra pelo iniciar.bat ou configure um proxy em Fontes e conexão para analisar as camadas do IMA.";
+        : "Entre com sua conta (ou abra pelo iniciar.bat) para analisar as camadas do IMA e do DECEA.";
     }
 
     /* ---------------- Identificar (clique no mapa) ---------------- */
@@ -674,7 +678,7 @@
         })
         .catch(function () {
           return q("rios_dnit").then(function (fc) {
-            notes.push("Hidrografia: base nacional DNIT/IBAMA (escala regional — pode omitir córregos; abra pelo iniciar.bat para usar a base detalhada do IMA)");
+            notes.push("Hidrografia: base nacional DNIT/IBAMA (escala regional — pode omitir córregos; o serviço detalhado do IMA não respondeu)");
             return fc;
           }).catch(function () {
             notes.push("Hidrografia indisponível");
@@ -684,7 +688,7 @@
       var springs = q("ima_nascentes").catch(function (err) {
         notes.push(
           err && err.name === "ProxyUnavailableError"
-            ? "Nascentes não consideradas: a base do IMA exige o proxy (abra pelo iniciar.bat)"
+            ? "Nascentes não consideradas: entre com sua conta para consultar a base do IMA"
             : "Nascentes não consideradas: serviço do IMA indisponível no momento"
         );
         return empty;
@@ -934,7 +938,7 @@
           ? '<details class="env-clean env-clean--warn"' + (withHits.length ? "" : " open") + "><summary>Não consultadas (" + unavailable.length + ")</summary><ul>" +
             unavailable.map(function (r) {
               return "<li>" + esc(r.layer.label) + " <span>· " +
-                (r.status === "proxy" ? "requer proxy (abra pelo iniciar.bat)" : "serviço indisponível" + (r.error ? ": " + esc(r.error) : "")) +
+                (r.status === "proxy" ? "requer login (entre com sua conta)" : "serviço indisponível" + (r.error ? ": " + esc(r.error) : "")) +
                 "</span></li>";
             }).join("") +
             "</ul></details>"
@@ -955,7 +959,7 @@
       var rows = a.results
         .map(function (r) {
           var status;
-          if (r.status !== "ok") status = r.status === "proxy" ? "Não consultada (requer proxy)" : "Serviço indisponível";
+          if (r.status !== "ok") status = r.status === "proxy" ? "Não consultada (requer login)" : "Serviço indisponível";
           else if (r.hits.length) status = r.hits.map(function (h) { return esc(h.name) + " — " + esc(hitMetric(h)); }).join("<br>");
           else if (r.nearby.length) status = r.nearby.slice(0, 5).map(function (h) { return esc(h.name) + " — " + esc(hitMetric(h)); }).join("<br>");
           else status = "Sem ocorrência";

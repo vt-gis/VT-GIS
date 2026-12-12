@@ -710,7 +710,26 @@
       return base + (base.indexOf("?") === -1 ? "/?url=" : "&url=");
     }
     if (isLocalHost()) return window.location.origin + "/proxy?url=";
+    var cloud = cloudProxyBase();
+    if (cloud) return cloud;
     return null;
+  }
+
+  /** Proxy online do VT GIS (função no Supabase), disponível para quem está logado. */
+  function cloudProxyBase() {
+    var cfg = window.VT_CLOUD_CONFIG;
+    var C = window.VTCloud;
+    if (!cfg || !C || !C.hasSession || !C.hasSession()) return null;
+    return cfg.url.replace(/\/+$/, "") + "/functions/v1/geo-proxy?url=";
+  }
+
+  function proxyHeaders(base) {
+    var cloud = cloudProxyBase();
+    if (!cloud || base !== cloud) return Promise.resolve(null);
+    return window.VTCloud.client.auth.getSession().then(function (res) {
+      var token = res && res.data && res.data.session ? res.data.session.access_token : "";
+      return { Authorization: "Bearer " + token, apikey: window.VT_CLOUD_CONFIG.key };
+    });
   }
 
   function proxyAvailable() {
@@ -720,14 +739,17 @@
   function ProxyUnavailableError() {
     this.name = "ProxyUnavailableError";
     this.message =
-      "Esta fonte exige o proxy: abra o VT GIS pelo iniciar.bat (servidor local) ou configure um proxy online.";
+      "Esta fonte exige o proxy: entre com sua conta no VT GIS (ou abra pelo iniciar.bat).";
   }
   ProxyUnavailableError.prototype = Object.create(Error.prototype);
 
-  function fetchWithTimeout(url, ms) {
+  function fetchWithTimeout(url, ms, headers) {
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, ms || 45000) : null;
-    return fetch(url, ctl ? { signal: ctl.signal } : undefined).finally(function () {
+    var init = {};
+    if (ctl) init.signal = ctl.signal;
+    if (headers) init.headers = headers;
+    return fetch(url, init).finally(function () {
       if (timer) clearTimeout(timer);
     });
   }
@@ -749,7 +771,9 @@
     function viaProxy() {
       var base = proxyBase();
       if (!base) return Promise.reject(new ProxyUnavailableError());
-      return fetchWithTimeout(base + encodeURIComponent(url)).then(parseJsonResponse);
+      return proxyHeaders(base).then(function (headers) {
+        return fetchWithTimeout(base + encodeURIComponent(url), 60000, headers).then(parseJsonResponse);
+      });
     }
     if (!cors) return viaProxy();
     return fetchWithTimeout(url)
@@ -776,7 +800,55 @@
   }
 
   /** bbox = [west, south, east, north] em graus. Retorna GeoJSON FeatureCollection (EPSG:4326). */
+  /**
+   * Consulta as feições da camada no retângulo. Geometrias gigantes (ex.: linha de
+   * preamar do estado inteiro, com ~200 mil vértices) são recortadas no retângulo
+   * da consulta — sem isso a análise travava o navegador.
+   */
   function queryBbox(layer, bbox, maxFeatures) {
+    return queryBboxRaw(layer, bbox, maxFeatures).then(function (fc) {
+      return clipLarge(fc, bbox);
+    });
+  }
+
+  function countVertices(coords) {
+    if (!Array.isArray(coords)) return 0;
+    if (typeof coords[0] === "number") return 1;
+    var n = 0;
+    for (var i = 0; i < coords.length; i++) n += countVertices(coords[i]);
+    return n;
+  }
+
+  function clipLarge(fc, bbox) {
+    var turf = window.turf;
+    if (!turf || !turf.bboxClip) return fc;
+    var dx = (bbox[2] - bbox[0]) * 0.1;
+    var dy = (bbox[3] - bbox[1]) * 0.1;
+    var box = [bbox[0] - dx, bbox[1] - dy, bbox[2] + dx, bbox[3] + dy];
+    var out = [];
+    fc.features.forEach(function (f) {
+      var t = f.geometry.type;
+      if (!/LineString|Polygon/.test(t) || countVertices(f.geometry.coordinates) < 3000) {
+        out.push(f);
+        return;
+      }
+      try {
+        var c = turf.bboxClip(f, box);
+        var coords = c.geometry && c.geometry.coordinates;
+        var empty = !coords || !coords.length || countVertices(coords) < 2;
+        if (!empty) {
+          c.properties = f.properties;
+          if (f.id !== undefined) c.id = f.id;
+          out.push(c);
+        }
+      } catch (e) {
+        out.push(f);
+      }
+    });
+    return { type: "FeatureCollection", features: out };
+  }
+
+  function queryBboxRaw(layer, bbox, maxFeatures) {
     var q = layer.query;
     if (!q) return Promise.resolve({ type: "FeatureCollection", features: [] });
     var limit = maxFeatures || 1000;

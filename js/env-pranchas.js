@@ -1423,7 +1423,10 @@
     var canvas = document.createElement("canvas");
     canvas.width = PAGE_W;
     canvas.height = PAGE_H;
-    var ctx = canvas.getContext("2d");
+    // Canvas em memória comum (CPU): evita que o navegador descarte a prancha
+    // da placa de vídeo quando várias folhas grandes são geradas em sequência
+    // (isso deixava a imagem inteira preta).
+    var ctx = canvas.getContext("2d", { willReadFrequently: true });
     var fr = view.frame;
 
     ctx.fillStyle = "#fff";
@@ -1499,6 +1502,40 @@
       });
   }
 
+  /** A prancha começa com fundo branco; se o canto vier transparente/preto, o canvas foi perdido. */
+  function sheetLooksBlank(canvas) {
+    try {
+      var cx = canvas.getContext("2d", { willReadFrequently: true });
+      var pts = [[4, 4], [PAGE_W - 5, 4], [4, PAGE_H - 5], [PAGE_W / 2, 30]];
+      return pts.every(function (p) {
+        var d = cx.getImageData(p[0], p[1], 1, 1).data;
+        return d[3] === 0 || (d[0] < 10 && d[1] < 10 && d[2] < 10);
+      });
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function pause(ms) {
+    return new Promise(function (r) { setTimeout(r, ms); });
+  }
+
+  function renderSheetChecked(theme, per, perFeature, view, data, info, opts, attempt) {
+    attempt = attempt || 1;
+    return renderSheet(theme, per, perFeature, view, data, info, opts).then(function (res) {
+      if (!sheetLooksBlank(res.canvas)) return res;
+      res.canvas.width = 0;
+      res.canvas.height = 0;
+      if (attempt >= 3) {
+        throw new Error("O navegador ficou sem memória para desenhar esta prancha. Feche outras abas e gere novamente.");
+      }
+      // Dá tempo para o navegador liberar memória e tenta de novo.
+      return pause(800 * attempt).then(function () {
+        return renderSheetChecked(theme, per, perFeature, view, data, info, opts, attempt + 1);
+      });
+    });
+  }
+
   function readCarimbo() {
     var cfg = {};
     try {
@@ -1552,7 +1589,7 @@
       themes.forEach(function (t, i) {
         chain = chain.then(function () {
           progress(i, themes.length, t.label);
-          return renderSheet(t, per, perFeature, view, data, info, opts)
+          return renderSheetChecked(t, per, perFeature, view, data, info, opts)
             .then(function (res) {
               // Compacta e libera o canvas (várias pranchas em 300 dpi estouram a memória do navegador).
               var c = res.canvas;

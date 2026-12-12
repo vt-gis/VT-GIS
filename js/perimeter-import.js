@@ -379,7 +379,7 @@
 
   function parseDwgBuffer(buffer) {
     return import("https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.7.9/+esm").then(function (mod) {
-      return mod.LibreDwg.create("https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.7.9/wasm/").then(function (libredwg) {
+      return mod.LibreDwg.create("https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.7.9/wasm").then(function (libredwg) {
         var dwg = libredwg.dwg_read_data(new Uint8Array(buffer), mod.Dwg_File_Type.DWG);
         if (!dwg) {
           throw new Error("Não foi possível ler o arquivo DWG.");
