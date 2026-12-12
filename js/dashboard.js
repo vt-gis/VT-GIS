@@ -145,7 +145,7 @@
     if (services.length && !carimbo.empresa) {
       alerts.push({ level: "info", title: "Carimbo", text: "Nenhuma empresa cadastrada no carimbo das plantas e laudos.", href: svcLink(services[0], "entregas") });
     }
-    if (services.length) {
+    if (services.length && !cloudOn()) {
       var last = C.lastBackupDate();
       var days = last ? -C.daysUntil(last.slice(0, 10)) : null;
       if (days === null || days > BACKUP_MAX_DAYS) {
@@ -296,8 +296,26 @@
     return (b / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
   }
 
+  function cloudOn() {
+    var V = window.VTCloud;
+    return !!(V && V.user && V.user());
+  }
+
   function renderBackupInfo() {
     var last = C.lastBackupDate();
+    var title = document.querySelector(".dash-backup .dash-nav__section-title");
+    if (cloudOn()) {
+      if (title) title.textContent = "Seus dados";
+      var stamp = localStorage.getItem("vt_gis_cloud_stamp");
+      setText(
+        "dash-backup-info",
+        "Salvos na nuvem: aparecem em qualquer computador ao entrar com sua conta." +
+          (stamp ? " Última sincronização: " + new Date(stamp).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + "." : "")
+      );
+      setText("dash-backup-usage", "Exportar gera uma cópia extra opcional (arquivo .json)." + (last ? " Última: " + C.formatDate(last) + "." : ""));
+      return;
+    }
+    if (title) title.textContent = "Backup dos dados";
     setText("dash-backup-info", last ? "Último: " + C.formatDate(last) : "Nenhum backup exportado ainda.");
     store.storageUsage().then(function (u) {
       setText(
@@ -383,6 +401,10 @@
     initMap(store.getServices());
     initBackup();
     renderBackupInfo();
+    window.addEventListener("vt-cloud-user", function () {
+      renderAlerts(store.getServices());
+      renderBackupInfo();
+    });
 
     var logout = document.getElementById("btn-logout");
     if (logout && window.VTAuth) {

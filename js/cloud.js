@@ -317,6 +317,7 @@
         return null;
       }
       currentUser = user;
+      try { window.dispatchEvent(new CustomEvent("vt-cloud-user")); } catch (e) { /* ignore */ }
       var owner = localStorage.getItem(OWNER_KEY);
       var prep = owner && owner !== user.id ? clearLocalData() : Promise.resolve();
       return prep
