@@ -3894,3 +3894,25 @@ button.servico-rail__group-label {
   border: 0;
   cursor: pointer;
 }
+
+.env-advanced {
+  margin: 4px 0 10px;
+  border: 1px solid #e5e9ee;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: #fafbfc;
+}
+.env-advanced > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #6b7280;
+}
+.env-advanced[open] > summary {
+  margin-bottom: 6px;
+}
+.env-links__title {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #374151;
+}

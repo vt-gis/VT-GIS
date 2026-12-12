@@ -22,7 +22,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
   <link rel="stylesheet" href="css/style.css?v=17">
-  <link rel="stylesheet" href="css/servico.css?v=41">
+  <link rel="stylesheet" href="css/servico.css?v=42">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/cloud-config.js?v=1"></script>
   <script src="js/cloud.js?v=4"></script>
@@ -467,17 +467,22 @@
               <span class="servico-accordion__icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/></svg>
               </span>
-              <span>Fontes e conexão</span>
+              <span>Fontes de dados</span>
               <span class="servico-accordion__chev" aria-hidden="true"></span>
             </summary>
             <div class="servico-accordion__body">
-              <p class="env-note">IBAMA, ICMBio, MMA, FUNAI, INCRA, IPHAN, ANM, SICAR e SGB/CPRM são consultados direto do navegador; DECEA (GeoAISWEB) e IMA/SC passam pelo proxy local. O GeoServer do IMA/SC não libera acesso direto: as camadas dele aparecem no mapa, mas a análise vetorial passa por um proxy — já incluído no servidor local (<code>iniciar.bat</code>).</p>
-              <label class="entregas-field">
-                <span class="entregas-field__label">Proxy online (opcional, para o site publicado)</span>
-                <input type="url" id="env-proxy-url" class="entregas-field__control" placeholder="https://vt-proxy.seu-usuario.workers.dev">
-              </label>
-              <button type="button" id="env-proxy-save" class="env-chip-btn">Salvar proxy</button>
-              <p id="env-proxy-status" class="env-note" hidden></p>
+              <p class="env-note">As camadas ambientais vêm de bases públicas oficiais (IMA/SC, IBAMA, ICMBio, MMA, FUNAI, INCRA, IPHAN, ANM, SICAR, SGB/CPRM e DECEA). Alguns órgãos, como o IMA/SC e o DECEA, não liberam consulta direta pelo navegador: nesses casos o VT GIS faz a consulta por você, <strong>automaticamente, enquanto você estiver logado</strong>. Não é preciso configurar nada. A etiqueta abaixo de “Camadas ambientais” mostra a conexão em uso.</p>
+              <details class="env-advanced">
+                <summary>Configuração avançada (opcional)</summary>
+                <p class="env-note">Só use se quiser direcionar as consultas para um proxy próprio. Deixe em branco para usar a conexão do VT GIS.</p>
+                <label class="entregas-field">
+                  <span class="entregas-field__label">Endereço de proxy próprio</span>
+                  <input type="url" id="env-proxy-url" class="entregas-field__control" placeholder="https://meu-proxy.exemplo.com">
+                </label>
+                <button type="button" id="env-proxy-save" class="env-chip-btn">Salvar</button>
+                <p id="env-proxy-status" class="env-note" hidden></p>
+              </details>
+              <p class="env-links__title">Portais oficiais</p>
               <div class="env-links">
                 <a href="https://geoseuc.ima.sc.gov.br/#/" target="_blank" rel="noopener">GeoSEUC — IMA/SC ↗</a>
                 <a href="https://app.onr.org.br/mapa" target="_blank" rel="noopener">Mapa do Registro de Imóveis — ONR ↗</a>
@@ -1180,7 +1185,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
   <script src="js/env-layers.js?v=8"></script>
   <script src="js/env-analysis.js?v=2"></script>
-  <script src="js/env-module.js?v=8"></script>
+  <script src="js/env-module.js?v=9"></script>
   <script src="js/env-pranchas.js?v=12"></script>
   <script src="js/env-report.js?v=5"></script>
   <script src="js/vt-common.js?v=1"></script>

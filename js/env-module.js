@@ -1133,6 +1133,7 @@
 
     var proxyInput = $("env-proxy-url");
     proxyInput.value = ENV.getCustomProxy();
+    if (proxyInput.value && proxyInput.closest("details")) proxyInput.closest("details").open = true;
     $("env-proxy-save").addEventListener("click", function () {
       ENV.setCustomProxy(proxyInput.value);
       renderLayerGroups();
