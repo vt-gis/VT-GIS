@@ -221,6 +221,15 @@
     var lastAnalysis = null;
     var restored = false;
 
+    /** Arredonda coordenadas (7 casas, ~1 cm) para guardar a APP junto do serviço. */
+    function roundGeom(g) {
+      if (!g) return null;
+      function r(c) {
+        return Array.isArray(c[0]) ? c.map(r) : [Math.round(c[0] * 1e7) / 1e7, Math.round(c[1] * 1e7) / 1e7];
+      }
+      return { type: g.type, coordinates: r(g.coordinates) };
+    }
+
     function persist() {
       store.updateServiceEnv(serviceId, envState);
     }
@@ -727,6 +736,7 @@
             areaHa: result.areaHa,
             byType: result.byType,
             params: result.params,
+            geometry: roundGeom(result.geometry),
           };
           persist();
           return result;

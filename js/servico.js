@@ -44,6 +44,13 @@
     planta: "Planta / memorial",
     iptu: "IPTU / cadastro imobiliário",
     rg_cpf: "Documentos pessoais",
+    onus: "Certidão de ônus reais",
+    distribuidores: "Certidões dos distribuidores",
+    posse: "Prova de posse",
+    uso_solo: "Certidão de uso do solo / viabilidade",
+    aprovacao: "Aprovação da Prefeitura",
+    estudo_amb: "Estudo / laudo ambiental",
+    ata: "Ata notarial",
     outro: "Outro",
   };
   global.VTDocCategories = DOC_CATEGORY_LABELS;
@@ -253,6 +260,9 @@
       if (urbanModule) {
         if (sectionId === "urbanistico") urbanModule.onShow();
         else urbanModule.onHide();
+      }
+      if (registralModule && registralModule.onHide && sectionId !== "registral") {
+        registralModule.onHide();
       }
       if (sectionId === "entregas" && ddModule) {
         ddModule.refresh();

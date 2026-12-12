@@ -33,22 +33,22 @@
     { id: "pessoais", label: "Documentos pessoais dos proprietários", cat: "rg_cpf", types: "all" },
     { id: "art", label: "ART / RRT do responsável técnico", cat: "art", types: ["georref", "retificacao", "usucapiao", "reurb", "desmembramento", "licenciamento"] },
     { id: "planta", label: "Planta e memorial descritivo", cat: "planta", types: ["georref", "retificacao", "usucapiao", "reurb", "desmembramento", "licenciamento"] },
-    { id: "ccir", label: "CCIR quitado (imóvel rural)", cat: "ccir", types: ["georref", "retificacao", "usucapiao", "desmembramento"] },
-    { id: "itr", label: "ITR / CAFIR — últimos 5 anos (rural)", cat: "itr", types: ["georref", "retificacao", "usucapiao", "desmembramento"] },
-    { id: "car", label: "Recibo de inscrição no CAR (rural)", cat: "car", types: ["georref", "licenciamento", "laudo"] },
+    { id: "ccir", label: "CCIR quitado (imóvel rural)", cat: "ccir", types: ["georref", "retificacao", "usucapiao", "desmembramento"], rural: true },
+    { id: "itr", label: "ITR / CAFIR — últimos 5 anos (rural)", cat: "itr", types: ["georref", "retificacao", "usucapiao", "desmembramento"], rural: true },
+    { id: "car", label: "Recibo de inscrição no CAR (rural)", cat: "car", types: ["georref", "licenciamento", "laudo"], rural: true },
     { id: "anuencia", label: "Anuência dos confrontantes", cat: "anuencia", types: ["georref", "retificacao", "usucapiao"] },
-    { id: "iptu", label: "Cadastro imobiliário / IPTU (urbano)", cat: "iptu", types: ["retificacao", "usucapiao", "reurb", "desmembramento", "laudo"] },
+    { id: "iptu", label: "Cadastro imobiliário / IPTU (urbano)", cat: "iptu", types: ["retificacao", "usucapiao", "reurb", "desmembramento", "laudo"], urbano: true },
     { id: "cnd_mun", label: "Certidão negativa de débitos municipais", cat: "cnd", types: ["desmembramento", "laudo"] },
-    { id: "onus", label: "Certidão de ônus reais e ações reipersecutórias", cat: "matricula", types: ["laudo", "usucapiao"] },
-    { id: "distribuidores", label: "Certidões dos distribuidores (cível / federal)", cat: "cnd", types: ["usucapiao", "laudo"] },
-    { id: "posse", label: "Provas de posse (contratos, contas, IPTU antigos)", cat: "escritura", types: ["usucapiao"] },
-    { id: "ata", label: "Ata notarial (usucapião extrajudicial)", cat: null, types: ["usucapiao"] },
+    { id: "onus", label: "Certidão de ônus reais e ações reipersecutórias", cat: "onus", types: ["laudo", "usucapiao"] },
+    { id: "distribuidores", label: "Certidões dos distribuidores (cível / federal)", cat: "distribuidores", types: ["usucapiao", "laudo"] },
+    { id: "posse", label: "Provas de posse (contratos, contas, IPTU antigos)", cat: "posse", types: ["usucapiao"] },
+    { id: "ata", label: "Ata notarial (usucapião extrajudicial)", cat: "ata", types: ["usucapiao"] },
     { id: "titulo", label: "Título aquisitivo (escritura / contrato)", cat: "escritura", types: ["retificacao", "desmembramento", "laudo"] },
-    { id: "aprov_mun", label: "Aprovação / viabilidade da Prefeitura", cat: null, types: ["desmembramento", "reurb", "licenciamento"] },
+    { id: "aprov_mun", label: "Aprovação / viabilidade da Prefeitura", cat: "aprovacao", types: ["desmembramento", "reurb", "licenciamento"] },
     { id: "cadastro_social", label: "Cadastro social dos ocupantes", cat: null, types: ["reurb"] },
     { id: "levantamento", label: "Levantamento planialtimétrico cadastral", cat: "planta", types: ["reurb"] },
-    { id: "estudo_amb", label: "Estudo / laudo ambiental", cat: null, types: ["licenciamento", "reurb"] },
-    { id: "uso_solo", label: "Certidão de uso e ocupação do solo", cat: null, types: ["licenciamento", "desmembramento"] },
+    { id: "estudo_amb", label: "Estudo / laudo ambiental", cat: "estudo_amb", types: ["licenciamento", "reurb"] },
+    { id: "uso_solo", label: "Certidão de uso e ocupação do solo", cat: "uso_solo", types: ["licenciamento", "desmembramento"] },
   ];
 
   function C() {
@@ -97,6 +97,7 @@
       situacao: Object.assign(base.situacao, d.situacao || {}),
       checklist: d.checklist || {},
       areaPerimeter: d.areaPerimeter || "__all",
+      natureza: d.natureza || "",
       sigefLastSearch: d.sigefLastSearch || null,
       carLastCheck: d.carLastCheck || null,
     };
@@ -125,7 +126,17 @@
     }, 0);
   }
 
+  /** Natureza do imóvel: "urbano", "rural" ou "" (indefinido). */
+  function natureza(data) {
+    if (data.natureza) return data.natureza;
+    var sit = data.situacao || {};
+    if (sit.car === "nao_aplica" || sit.sigef === "nao_aplica") return "urbano";
+    if (sit.car && sit.car !== "nao_aplica") return "rural";
+    return "";
+  }
+
   function checklistState(data, docs, processType) {
+    var nat = natureza(data);
     var items = checklistFor(processType);
     var docCats = {};
     (docs || []).forEach(function (d) {
@@ -134,12 +145,15 @@
     var rows = items.map(function (it) {
       var st = data.checklist[it.id] || {};
       var auto = !!(it.cat && docCats[it.cat]);
+      var autoNa = (nat === "urbano" && it.rural) || (nat === "rural" && it.urbano);
+      var na = st.na != null ? !!st.na : autoNa;
       return {
         item: it,
         auto: auto,
+        autoNa: autoNa && st.na == null,
         manual: !!st.ok,
-        na: !!st.na,
-        done: !!st.ok || auto || !!st.na,
+        na: na,
+        done: !!st.ok || auto || na,
         note: st.note || "",
       };
     });
@@ -214,6 +228,19 @@
           (data.situacao.sigefCodigo ? " — " + data.situacao.sigefCodigo : ""),
       });
     }
+    var sl = (store.getModuleData(service.id, "registral") || {}).sigefLastCheck;
+    if (sl && sl.overlaps && sl.overlaps.length) {
+      var partial = sl.overlaps.filter(function (o) { return !(o.pctImovel > 95 && o.pctParcela > 95); });
+      if (partial.length) {
+        checks.push({
+          id: "sigef_sobrep",
+          label: "Sobreposição com parcela certificada",
+          status: "bad",
+          detail: partial.map(function (o) { return o.nome + " (" + C().fmtNum(o.pctImovel, 1) + "% do imóvel)"; }).join("; ") +
+            " — verificar se é área certificada de terceiro.",
+        });
+      }
+    }
     var car = data.situacao.car;
     if (car && car !== "nao_aplica") {
       checks.push({
@@ -229,7 +256,8 @@
     checks.push({
       id: "checklist",
       label: "Checklist documental",
-      status: cl.done === cl.total ? "ok" : cl.done >= cl.total / 2 ? "warn" : "bad",
+      status: cl.done === cl.total ? "ok" : "warn",
+      pending: cl.done < cl.total,
       detail:
         cl.done + " de " + cl.total + " itens" +
         (cl.done < cl.total
@@ -306,6 +334,10 @@
         '<label class="reg-field reg-field--wide"><span>Proprietário(s) na matrícula</span><input data-m="proprietario" value="' + esc(m.proprietario) + '"></label>' +
         '<label class="reg-field"><span>Área registrada</span><input data-area value="' + esc(regDisplay) + '" inputmode="decimal" placeholder="0,00"></label>' +
         '<label class="reg-field"><span>Unidade</span><select data-unit><option value="m2"' + (m.areaUnidade !== "ha" ? " selected" : "") + '>m²</option><option value="ha"' + (m.areaUnidade === "ha" ? " selected" : "") + ">ha</option></select></label>" +
+        '<label class="reg-field"><span>Natureza do imóvel</span><select data-nat>' +
+        '<option value=""' + (!d.natureza ? " selected" : "") + ">Automático" + (natureza(d) ? " (" + natureza(d) + ")" : "") + "</option>" +
+        '<option value="urbano"' + (d.natureza === "urbano" ? " selected" : "") + ">Urbano</option>" +
+        '<option value="rural"' + (d.natureza === "rural" ? " selected" : "") + ">Rural</option></select></label>" +
         field("CCIR / SNCR", "ccir", m.ccir, 'placeholder="Rural"') +
         field("NIRF (ITR)", "nirf", m.nirf, 'placeholder="Rural"') +
         field("Inscrição imobiliária", "inscricaoImobiliaria", m.inscricaoImobiliaria, 'placeholder="Urbano (IPTU)"') +
@@ -332,9 +364,10 @@
         "</div>" +
         '<div class="reg-actions">' +
         '<button type="button" class="draw-tools-btn" id="reg-check-car">Consultar CAR sobre o imóvel</button>' +
-        '<button type="button" class="draw-tools-btn draw-tools-btn--ghost" id="reg-go-sigef">Buscar parcelas SIGEF</button>' +
+        '<button type="button" class="draw-tools-btn draw-tools-btn--ghost" id="reg-check-sigef">Verificar parcelas SIGEF sobre o imóvel</button>' +
         "</div>" +
-        '<div id="reg-car-result" class="sigef-search__status" hidden></div>';
+        '<div id="reg-car-result" class="sigef-search__status" hidden></div>' +
+        '<div id="reg-sigef-result" class="sigef-search__status" hidden></div>';
 
       var clBody = '<div id="reg-checklist"></div>';
 
@@ -379,6 +412,11 @@
       areaIn.addEventListener("change", saveArea);
       unitSel.addEventListener("change", saveArea);
 
+      root.querySelector("[data-nat]").addEventListener("change", function (e) {
+        save({ natureza: e.target.value });
+        renderChecklist();
+      });
+
       root.querySelector("[data-per]").addEventListener("change", function (e) {
         save({ areaPerimeter: e.target.value });
         renderArea();
@@ -392,9 +430,7 @@
         });
       });
 
-      document.getElementById("reg-go-sigef").addEventListener("click", function () {
-        if (opts.goToSigef) opts.goToSigef();
-      });
+      document.getElementById("reg-check-sigef").addEventListener("click", checkSigef);
       document.getElementById("reg-check-car").addEventListener("click", checkCar);
     }
 
@@ -438,7 +474,7 @@
       var pct = cl.total ? Math.round((cl.done / cl.total) * 100) : 0;
       box.innerHTML =
         '<p class="reg-note">Itens para <b>' + esc(store.processTypeLabel(svc.processType)) +
-        "</b>. Altere o tipo de processo no topo do painel. Itens marcados com 📎 foram reconhecidos pelos documentos anexados (em Dados → Documentos).</p>" +
+        "</b>. Altere o tipo de processo no topo do painel. Itens com 📎 foram reconhecidos pelos documentos anexados (em Dados → Documentos), conforme o tipo escolhido no anexo.</p>" +
         '<div class="reg-progress"><div style="width:' + pct + '%"></div></div>' +
         '<p class="reg-progress__label">' + cl.done + " de " + cl.total + " (" + pct + "%)</p>" +
         '<ul class="reg-cl">' +
@@ -447,7 +483,8 @@
             return (
               '<li class="reg-cl__item' + (r.done ? " is-done" : "") + (r.na ? " is-na" : "") + '">' +
               '<label><input type="checkbox" data-cl="' + r.item.id + '"' + (r.manual || r.auto ? " checked" : "") + (r.auto ? " disabled" : "") + "> " +
-              esc(r.item.label) + (r.auto ? ' <span class="reg-cl__auto" title="Documento anexado">📎</span>' : "") + "</label>" +
+              esc(r.item.label) + (r.auto ? ' <span class="reg-cl__auto" title="Documento anexado">📎</span>' : "") +
+              (r.autoNa ? ' <span class="reg-cl__auto" title="Não se aplica pela natureza do imóvel">(não se aplica)</span>' : "") + "</label>" +
               '<button type="button" class="reg-cl__na" data-na="' + r.item.id + '" title="Marcar como não se aplica">' + (r.na ? "aplica" : "n/a") + "</button>" +
               "</li>"
             );
@@ -468,9 +505,150 @@
           var dd = getData(store, serviceId);
           var id = b.getAttribute("data-na");
           var cur = dd.checklist[id] || {};
-          dd.checklist[id] = Object.assign({}, cur, { na: !cur.na });
+          var row = checklistState(dd, store.getDocuments(serviceId), service().processType).rows.find(function (r) { return r.item.id === id; });
+          dd.checklist[id] = Object.assign({}, cur, { na: !(row && row.na) });
           save({ checklist: dd.checklist });
           renderChecklist();
+        });
+      });
+    }
+
+    /* ---------- SIGEF: parcelas certificadas sobre o imóvel ---------- */
+
+    var SIGEF_PUBLIC = {
+      id: "sigef_publico",
+      query: {
+        kind: "arcgis",
+        url: "https://pamgia.ibama.gov.br/server/rest/services/01_Publicacoes_Bases/lim_imovel_sigef_publico_a/MapServer",
+        cors: true,
+      },
+    };
+    var sigefLayer = null;
+
+    function clearSigefLayer() {
+      var mapApi = global.VTServicoMap;
+      if (sigefLayer && mapApi) mapApi.map.removeLayer(sigefLayer);
+      sigefLayer = null;
+    }
+
+    function sigefName(p) {
+      return p.nome_area || p.parcela_co || p.codigo_imo || "Parcela SIGEF";
+    }
+
+    function checkSigef() {
+      var out = document.getElementById("reg-sigef-result");
+      var EL = global.VTEnvLayers;
+      var geom = C().serviceGeometry(service());
+      out.hidden = false;
+      if (!geom) {
+        out.textContent = "Defina o perímetro do imóvel em Limites antes de verificar o SIGEF.";
+        return;
+      }
+      if (!EL || !EL.get("sigef_privado")) {
+        out.textContent = "Camadas oficiais indisponíveis.";
+        return;
+      }
+      var perF = { type: "Feature", geometry: geom, properties: {} };
+      var perArea = C().geodesicArea(geom);
+      var bb = global.turf.bbox(perF);
+      var pad = 0.0015;
+      var bbox = [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
+      out.textContent = "Consultando parcelas certificadas no SIGEF (INCRA)…";
+      Promise.all([
+        EL.queryBbox(EL.get("sigef_privado"), bbox, 200).catch(function () { return null; }),
+        EL.queryBbox(SIGEF_PUBLIC, bbox, 200).catch(function () { return null; }),
+      ]).then(function (r) {
+        if (!r[0] && !r[1]) {
+          out.textContent = "Não foi possível consultar o SIGEF agora. Tente novamente em instantes.";
+          return;
+        }
+        var feats = [].concat(r[0] ? r[0].features : [], r[1] ? r[1].features : []);
+        var list = feats
+          .map(function (f) {
+            var inter = 0;
+            try {
+              var x = global.turf.intersect(perF, f);
+              inter = x ? global.turf.area(x) : 0;
+            } catch (e) {
+              inter = 0;
+            }
+            var fa = 0;
+            try { fa = global.turf.area(f); } catch (e) { fa = 0; }
+            return { f: f, inter: inter, pctImovel: perArea ? (inter / perArea) * 100 : 0, pctParcela: fa ? (inter / fa) * 100 : 0 };
+          });
+        var over = list.filter(function (h) { return h.inter > 1; }).sort(function (a, b) { return b.inter - a.inter; });
+        var neighbors = list.filter(function (h) { return h.inter <= 1; });
+
+        // Mapa: parcelas sobrepostas em vermelho, vizinhas em marrom.
+        clearSigefLayer();
+        var mapApi = global.VTServicoMap;
+        if (mapApi && feats.length) {
+          sigefLayer = L.geoJSON({ type: "FeatureCollection", features: feats }, {
+            style: function (f) {
+              var hit = over.some(function (h) { return h.f === f; });
+              return hit
+                ? { color: "#dc2626", weight: 2, fillColor: "#ef4444", fillOpacity: 0.18 }
+                : { color: "#7c2d12", weight: 1.5, dashArray: "4 4", fillOpacity: 0.04 };
+            },
+            onEachFeature: function (f, layer) {
+              layer.bindTooltip(esc(sigefName(f.properties || {})), { sticky: true });
+            },
+          }).addTo(mapApi.map);
+        }
+
+        var mod = store.getModuleData(serviceId, "registral") || {};
+        mod.sigefLastCheck = {
+          date: new Date().toISOString(),
+          overlaps: over.map(function (h) {
+            return { nome: sigefName(h.f.properties || {}), codigo: (h.f.properties || {}).parcela_co || "", m2: h.inter, pctImovel: h.pctImovel, pctParcela: h.pctParcela };
+          }),
+          neighbors: neighbors.length,
+        };
+        store.setModuleData(serviceId, "registral", mod);
+
+        if (!over.length) {
+          out.innerHTML =
+            "<b>Nenhuma parcela certificada sobre o imóvel.</b>" +
+            (neighbors.length ? " " + neighbors.length + " parcela(s) certificada(s) vizinha(s) aparecem tracejadas no mapa — úteis para identificar confrontantes." : "") +
+            ' <button type="button" class="reg-car__use" id="reg-sigef-mark-no">marcar "Não certificado"</button>';
+          var b0 = document.getElementById("reg-sigef-mark-no");
+          if (b0) b0.addEventListener("click", function () {
+            var dd = getData(store, serviceId);
+            dd.situacao.sigef = "nao_iniciado";
+            save({ situacao: dd.situacao });
+            renderAll();
+            document.getElementById("reg-acc-sit").open = true;
+          });
+          return;
+        }
+        out.innerHTML =
+          "<b>" + over.length + " parcela(s) certificada(s) sobre o imóvel:</b><ul class=\"reg-car\">" +
+          over.slice(0, 8).map(function (h, i) {
+            var p = h.f.properties || {};
+            var same = h.pctImovel > 95 && h.pctParcela > 95;
+            return (
+              "<li><b>" + esc(sigefName(p)) + "</b>" + (p.registro_m ? " · matrícula " + esc(p.registro_m) : "") + (p.status ? " · " + esc(p.status) : "") +
+              " · " + C().fmtNum(h.inter, 2) + " m² (" + C().fmtNum(h.pctImovel, 1) + "% do imóvel)" +
+              (same
+                ? ' <span class="reg-tag reg-tag--ok">coincide com o imóvel</span> <button type="button" class="reg-car__use" data-sig="' + i + '">usar</button>'
+                : ' <span class="reg-tag reg-tag--bad">sobreposição</span>') +
+              "</li>"
+            );
+          }).join("") +
+          "</ul>" +
+          (over.some(function (h) { return !(h.pctImovel > 95 && h.pctParcela > 95); })
+            ? '<p class="reg-note"><b>Atenção:</b> há parcela certificada que cobre apenas parte do imóvel. Se não for o próprio imóvel, é <b>sobreposição com área certificada de terceiro</b> — o SIGEF não aceita nova certificação sobreposta; verifique a descrição e os confrontantes.</p>'
+            : "");
+        out.querySelectorAll("[data-sig]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var h = over[+b.getAttribute("data-sig")];
+            var dd = getData(store, serviceId);
+            dd.situacao.sigef = "certificado";
+            dd.situacao.sigefCodigo = (h.f.properties || {}).parcela_co || sigefName(h.f.properties || {});
+            save({ situacao: dd.situacao });
+            renderAll();
+            document.getElementById("reg-acc-sit").open = true;
+          });
         });
       });
     }
@@ -566,7 +744,10 @@
     global.addEventListener("vt:documents-changed", renderChecklist);
     global.addEventListener("vt:service-meta-changed", renderChecklist);
 
-    return { refresh: renderAll };
+    return {
+      refresh: renderAll,
+      onHide: clearSigefLayer,
+    };
   }
 
   global.VTRegistral = {

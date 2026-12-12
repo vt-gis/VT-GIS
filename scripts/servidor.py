@@ -39,6 +39,29 @@ MAX_BYTES = 80 * 1024 * 1024
 USER_AGENT = "VT-GIS/1.0 (+proxy local)"
 
 
+
+def _open_legacy(req):
+    """Servidores do governo com TLS antigo (ex.: SICAR): tenta sem verificação e,
+    se o handshake ainda falhar, com cifras e renegociação legadas."""
+    try:
+        return urllib.request.urlopen(req, timeout=TIMEOUT, context=ssl._create_unverified_context())
+    except urllib.error.URLError as err:
+        if not isinstance(getattr(err, "reason", None), ssl.SSLError):
+            raise
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
+    except ssl.SSLError:
+        pass
+    ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+    try:
+        ctx.minimum_version = ssl.TLSVersion.TLSv1
+    except (ValueError, AttributeError):
+        pass
+    return urllib.request.urlopen(req, timeout=TIMEOUT, context=ctx)
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
@@ -84,9 +107,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except urllib.error.URLError as err:
                 # Alguns servidores públicos têm cadeia de certificados incompleta.
                 if isinstance(getattr(err, "reason", None), ssl.SSLError):
-                    resp = urllib.request.urlopen(
-                        req, timeout=TIMEOUT, context=ssl._create_unverified_context()
-                    )
+                    resp = _open_legacy(req)
                 else:
                     raise
             with resp:

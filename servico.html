@@ -22,7 +22,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
   <link rel="stylesheet" href="css/style.css?v=17">
-  <link rel="stylesheet" href="css/servico.css?v=42">
+  <link rel="stylesheet" href="css/servico.css?v=44">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/cloud-config.js?v=1"></script>
   <script src="js/cloud.js?v=5"></script>
@@ -259,6 +259,13 @@
                     <option value="planta">Planta / memorial</option>
                     <option value="iptu">IPTU / cadastro imobiliário</option>
                     <option value="rg_cpf">Documentos pessoais</option>
+                    <option value="onus">Certidão de ônus reais</option>
+                    <option value="distribuidores">Certidões dos distribuidores</option>
+                    <option value="posse">Prova de posse</option>
+                    <option value="uso_solo">Certidão de uso do solo / viabilidade</option>
+                    <option value="aprovacao">Aprovação da Prefeitura</option>
+                    <option value="estudo_amb">Estudo / laudo ambiental</option>
+                    <option value="ata">Ata notarial</option>
                     <option value="outro">Outro</option>
                   </select>
                 </label>
@@ -1181,19 +1188,19 @@
   <script src="https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.min.js"></script>
   <script src="js/perimeter-import.js?v=3"></script>
   <script src="js/memorial-tool.js?v=3"></script>
-  <script src="js/servico-map.js?v=17"></script>
+  <script src="js/servico-map.js?v=18"></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
   <script src="js/env-layers.js?v=8"></script>
   <script src="js/env-analysis.js?v=2"></script>
-  <script src="js/env-module.js?v=9"></script>
+  <script src="js/env-module.js?v=10"></script>
   <script src="js/env-pranchas.js?v=12"></script>
   <script src="js/env-report.js?v=5"></script>
   <script src="js/vt-common.js?v=1"></script>
-  <script src="js/registral-module.js?v=2"></script>
-  <script src="js/urban-module.js?v=1"></script>
+  <script src="js/registral-module.js?v=4"></script>
+  <script src="js/urban-module.js?v=2"></script>
   <script src="js/modules-status.js?v=2"></script>
-  <script src="js/due-diligence.js?v=2"></script>
-  <script src="js/servico.js?v=33"></script>
+  <script src="js/due-diligence.js?v=3"></script>
+  <script src="js/servico.js?v=34"></script>
   <script>
     document.getElementById("btn-logout").addEventListener("click", function () {
       VTAuth.logout();

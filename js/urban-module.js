@@ -233,54 +233,126 @@
 
   /* ---------------- Análise ---------------- */
 
-  function analyze(zoning, params, perGeometry) {
+  function safeIntersect(a, b) {
+    try {
+      return global.turf.intersect(a, b);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function areaOf(f) {
+    return f ? global.turf.area(f) : 0;
+  }
+
+  /**
+   * opts.appGeometry: APP calculada no módulo Ambiental (descontada da área aproveitável).
+   * Resultado "bruto" = parâmetros sobre a área total; "líquido" = descontando APP e
+   * aplicando os afastamentos da zona predominante em todo o contorno (estimativa conservadora).
+   */
+  function analyze(zoning, params, perGeometry, opts) {
+    opts = opts || {};
     var turf = global.turf;
     var lot = { type: "Feature", properties: {}, geometry: perGeometry };
     var lotArea = turf.area(lot);
     var bb = turf.bbox(lot);
+    var app = opts.appGeometry ? { type: "Feature", properties: {}, geometry: opts.appGeometry } : null;
+    var appInLot = app ? safeIntersect(lot, app) : null;
     var byZone = {};
+    var appByZone = {};
     zoning.fc.features.forEach(function (f) {
       var fb = f.bbox || (f.bbox = turf.bbox(f));
       if (fb[0] > bb[2] || fb[2] < bb[0] || fb[1] > bb[3] || fb[3] < bb[1]) return;
-      var inter = null;
-      try {
-        inter = turf.intersect(lot, f);
-      } catch (e) {
-        inter = null;
-      }
+      var inter = safeIntersect(lot, f);
       if (!inter) return;
       var a = turf.area(inter);
       if (a < 0.5) return;
       var code = String((f.properties || {})[zoning.zoneField] || "").trim() || "(sem código)";
       byZone[code] = (byZone[code] || 0) + a;
+      if (appInLot) appByZone[code] = (appByZone[code] || 0) + areaOf(safeIntersect(inter, appInLot));
     });
     var zones = Object.keys(byZone)
       .map(function (code) {
         var p = (params.zones || {})[code] || null;
-        return { code: code, areaM2: byZone[code], pct: lotArea ? (byZone[code] / lotArea) * 100 : 0, params: p };
+        var appM2 = Math.min(appByZone[code] || 0, byZone[code]);
+        return {
+          code: code,
+          areaM2: byZone[code],
+          pct: lotArea ? (byZone[code] / lotArea) * 100 : 0,
+          appM2: appM2,
+          netM2: byZone[code] - appM2,
+          params: p,
+        };
       })
       .sort(function (a, b) { return b.areaM2 - a.areaM2; });
 
     var covered = zones.reduce(function (s, z) { return s + z.areaM2; }, 0);
     var tot = { ocupMax: 0, construcaoMax: 0, permMin: 0, complete: true };
+    var net = { appM2: appInLot ? areaOf(appInLot) : 0, hasApp: !!app, ocupTO: 0, construcaoCA: 0 };
     zones.forEach(function (z) {
       var p = z.params || {};
       if (p.to == null || p.ca == null) tot.complete = false;
-      if (p.to != null) tot.ocupMax += (z.areaM2 * p.to) / 100;
-      if (p.ca != null) tot.construcaoMax += z.areaM2 * p.ca;
+      if (p.to != null) {
+        tot.ocupMax += (z.areaM2 * p.to) / 100;
+        net.ocupTO += (z.netM2 * p.to) / 100;
+      }
+      if (p.ca != null) {
+        tot.construcaoMax += z.areaM2 * p.ca;
+        net.construcaoCA += z.netM2 * p.ca;
+      }
       if (p.perm != null) tot.permMin += (z.areaM2 * p.perm) / 100;
     });
     var main = zones[0] || null;
+    var mp = (main && main.params) || {};
+
+    // Área implantável: lote reduzido pelos afastamentos e sem a APP.
+    var setback = Math.max(mp.recFrontal || 0, mp.recLateral || 0, mp.recFundos || 0);
+    var envelope = lot;
+    if (setback > 0) {
+      try {
+        envelope = turf.buffer(lot, -setback, { units: "meters" });
+      } catch (e) {
+        envelope = null;
+      }
+      if (envelope && !(envelope.geometry && envelope.geometry.coordinates && envelope.geometry.coordinates.length)) envelope = null;
+    }
+    var buildable = envelope;
+    if (buildable && appInLot) {
+      try {
+        buildable = turf.difference(buildable, appInLot);
+      } catch (e) {
+        /* mantém o envelope */
+      }
+    }
+    net.setback = setback;
+    net.netArea = lotArea - net.appM2;
+    net.buildableM2 = areaOf(buildable);
+    net.buildableGeometry = buildable ? buildable.geometry : null;
+    net.ocupMax = Math.min(net.ocupTO, net.buildableM2);
+    net.construcaoMax = net.construcaoCA;
+    if (mp.gabarito != null) net.construcaoMax = Math.min(net.construcaoMax, net.ocupMax * mp.gabarito);
+
     var flags = [];
     if (!zones.length) flags.push({ status: "bad", text: "O imóvel não intercepta nenhuma zona da camada importada." });
     if (zones.length > 1) flags.push({ status: "warn", text: "Imóvel em " + zones.length + " zonas — parâmetros aplicados proporcionalmente à área de cada zona." });
     if (lotArea && covered / lotArea < 0.98 && zones.length) flags.push({ status: "warn", text: C().fmtNum((1 - covered / lotArea) * 100, 1) + "% do imóvel fora das zonas mapeadas." });
     var missing = zones.filter(function (z) { return !z.params || z.params.to == null || z.params.ca == null; }).map(function (z) { return z.code; });
     if (missing.length) flags.push({ status: "warn", text: "Sem parâmetros (TO/CA) para: " + missing.join(", ") + "." });
-    if (main && main.params && main.params.loteMin && lotArea < main.params.loteMin) {
-      flags.push({ status: "warn", text: "Área do imóvel abaixo do lote mínimo da zona " + main.code + " (" + C().fmtNum(main.params.loteMin) + " m²)." });
+    if (main && mp.loteMin && lotArea < mp.loteMin) {
+      flags.push({ status: "warn", text: "Área do imóvel abaixo do lote mínimo da zona " + main.code + " (" + C().fmtNum(mp.loteMin) + " m²)." });
     }
-    return { lotArea: lotArea, zones: zones, totals: tot, main: main, flags: flags, missing: missing };
+    if (!app) {
+      flags.push({ status: "warn", text: "APP não calculada: o potencial líquido não desconta áreas de preservação. Calcule a APP no módulo Ambiental e refaça a análise." });
+    } else if (net.appM2 > 0.5) {
+      flags.push({
+        status: "warn",
+        text: "APP de " + C().fmtNum(net.appM2, 2) + " m² (" + C().fmtNum((net.appM2 / lotArea) * 100, 1) + "% do imóvel) descontada do potencial líquido.",
+      });
+    }
+    if (setback > 0 && !net.buildableM2) {
+      flags.push({ status: "bad", text: "Com afastamentos de " + C().fmtNum(setback, 2) + " m e a APP, não sobra área implantável no lote." });
+    }
+    return { lotArea: lotArea, zones: zones, totals: tot, net: net, main: main, flags: flags, missing: missing };
   }
 
   /** Avaliação para Due Diligence (usa a última análise salva no serviço). */
@@ -315,8 +387,10 @@
         label: "Potencial construtivo",
         status: run.totals.complete ? "ok" : "warn",
         detail:
-          "Ocupação máx. " + C().fmtNum(run.totals.ocupMax, 0) + " m²; área construída máx. " +
-          C().fmtNum(run.totals.construcaoMax, 0) + " m²" +
+          (run.net
+            ? "Potencial líquido (sem APP e com afastamentos): ocupação " + C().fmtNum(run.net.ocupMax, 0) + " m², área construída " +
+              C().fmtNum(run.net.construcaoMax, 0) + " m² · bruto (área total): " + C().fmtNum(run.totals.construcaoMax, 0) + " m²"
+            : "Ocupação máx. " + C().fmtNum(run.totals.ocupMax, 0) + " m²; área construída máx. " + C().fmtNum(run.totals.construcaoMax, 0) + " m²") +
           (run.main && run.main.params && run.main.params.gabarito ? "; gabarito " + run.main.params.gabarito + " pav." : "") +
           (run.totals.complete ? "" : " (parâmetros incompletos)"),
       });
@@ -438,8 +512,10 @@
             }).join("") +
             "</select></label>" +
             '<label class="envp-check"><input type="checkbox" id="urb-show"' + (state.showLayer ? " checked" : "") + "> Mostrar zoneamento no mapa</label>"
-          : '<p class="reg-note">Nenhuma camada de zoneamento de <b>' + esc(mun.nome) +
-            "</b> neste navegador. Importe o mapa de zoneamento (anexo da lei) uma única vez — ele fica salvo e vale para todos os serviços do município.</p>") +
+          : '<p class="reg-note">Ainda não há camada de zoneamento de <b>' + esc(mun.nome) +
+            "</b>. Você pode <b>informar a zona do imóvel</b> (pela consulta de viabilidade ou certidão de uso do solo) ou importar o mapa de zoneamento — ele fica salvo na sua conta e vale para todos os serviços do município.</p>" +
+            '<label class="reg-field reg-field--wide"><span>Zona do imóvel (informada manualmente)</span><input id="urb-manual-zone" value="' +
+            esc(getMod().manualZone || "") + '" placeholder="Ex.: ZR-2"></label>') +
         '<label class="point-group-upload urb-upload"><input type="file" id="urb-file" accept=".zip,.kml,.kmz,.geojson,.json" hidden>' +
         '<span class="point-group-upload__text">' + (z ? "Substituir camada" : "Importar zoneamento") + " (SHP .zip, KML/KMZ, GeoJSON)</span></label>" +
         '<div id="urb-import-status" class="sigef-search__status" hidden></div>' +
@@ -448,10 +524,12 @@
         (z ? '<button type="button" class="reg-link-danger" id="urb-remove">Remover camada deste município</button>' : "");
 
       var paramsBody = "";
-      if (!z) {
-        paramsBody = '<p class="reg-note">Importe a camada de zoneamento para cadastrar os parâmetros de cada zona.</p>';
+      var manualCode = !z && getMod().manualZone;
+      if (!z && !manualCode) {
+        paramsBody = '<p class="reg-note">Informe a zona do imóvel ou importe a camada de zoneamento para cadastrar os parâmetros.</p>';
       } else {
-        var codes = zoneCodes(z);
+        var codes = z ? zoneCodes(z) : [manualCode];
+        if (!z && !state.editZone) state.editZone = manualCode;
         var filled = codes.filter(function (c) { var p = state.params.zones[c]; return p && p.to != null && p.ca != null; }).length;
         paramsBody =
           '<label class="reg-field reg-field--wide"><span>Lei de referência</span><input id="urb-lei" value="' + esc(state.params.lei || "") +
@@ -481,13 +559,14 @@
             return '<option value="' + esc(p.id) + '"' + (mod.perimeterId === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>";
           }).join("") +
           "</select></label>" +
-          '<button type="button" class="draw-tools-btn" id="urb-run"' + (z ? "" : " disabled") + ">Identificar zona e calcular potencial</button>" +
+          '<button type="button" class="draw-tools-btn" id="urb-run"' + (z || getMod().manualZone ? "" : " disabled") + ">" +
+          (z ? "Identificar zona e calcular potencial" : "Calcular potencial") + "</button>" +
           '<div id="urb-result"></div>';
 
       root.innerHTML =
         acc("urb-acc-layer", "Zoneamento municipal", layerBody, !z) +
-        acc("urb-acc-params", "Parâmetros por zona", paramsBody, false) +
-        acc("urb-acc-run", "Análise do imóvel", anBody, !!z);
+        acc("urb-acc-params", "Parâmetros por zona", paramsBody, !z && !!getMod().manualZone) +
+        acc("urb-acc-run", "Análise do imóvel", anBody, !!z || !!getMod().manualZone);
 
       bind();
       renderZoneForm();
@@ -530,6 +609,15 @@
             removeLayer();
             render();
           });
+        });
+      }
+      var manual = document.getElementById("urb-manual-zone");
+      if (manual) {
+        manual.addEventListener("change", function () {
+          var v = manual.value.trim().toUpperCase();
+          setMod({ manualZone: v || null });
+          state.editZone = v || null;
+          render();
         });
       }
       var lei = document.getElementById("urb-lei");
@@ -625,7 +713,7 @@
     }
 
     function exportCsv() {
-      var codes = zoneCodes(state.zoning);
+      var codes = state.zoning ? zoneCodes(state.zoning) : getMod().manualZone ? [getMod().manualZone] : [];
       var head = ["zona", "nome"].concat(PARAMS.map(function (p) { return p.id; })).concat(["usos"]);
       var lines = [head.join(";")];
       codes.forEach(function (c) {
@@ -678,8 +766,11 @@
     function runAnalysis() {
       var perId = document.getElementById("urb-per").value;
       var per = (service().perimeters || []).find(function (p) { return p.id === perId; });
-      if (!per || !state.zoning) return;
-      var res = analyze(state.zoning, state.params, per.geometry);
+      var zoning = effectiveZoning(per);
+      if (!per || !zoning) return;
+      var env = store.getServiceEnv(serviceId) || {};
+      var appGeom = env.lastApp && env.lastApp.geometry && (!env.lastApp.perimeterId || env.lastApp.perimeterId === per.id) ? env.lastApp.geometry : null;
+      var res = analyze(zoning, state.params, per.geometry, { appGeometry: appGeom });
       var mun = MUNICIPIOS.find(function (m) { return m.id === state.munId; });
       var run = {
         date: new Date().toISOString(),
@@ -694,8 +785,19 @@
         }),
         main: res.main ? { code: res.main.code, params: res.main.params } : null,
         totals: res.totals,
+        net: {
+          appM2: res.net.appM2,
+          hasApp: res.net.hasApp,
+          setback: res.net.setback,
+          netArea: res.net.netArea,
+          buildableM2: res.net.buildableM2,
+          ocupMax: res.net.ocupMax,
+          construcaoMax: res.net.construcaoMax,
+        },
+        manual: !!zoning.manual,
         flags: res.flags,
       };
+      drawBuildable(res.net.buildableGeometry);
       setMod({ lastRun: run, perimeterId: per.id, munId: state.munId });
       renderResult(run);
     }
@@ -720,10 +822,7 @@
             '<span>' + C().fmtNum(z.areaM2, 2) + " m² · " + C().fmtNum(z.pct, 1) + "%</span></div>";
         }).join("") +
         "</div>" +
-        '<div class="reg-area"><div><span>Área do imóvel</span><strong>' + C().fmtArea(run.lotArea) + "</strong></div>" +
-        "<div><span>Projeção máx. (TO)</span><strong>" + C().fmtNum(run.totals.ocupMax, 2) + " m²</strong></div>" +
-        "<div><span>Área construída máx. (CA)</span><strong>" + C().fmtNum(run.totals.construcaoMax, 2) + " m²</strong></div>" +
-        "<div><span>Área permeável mín.</span><strong>" + C().fmtNum(run.totals.permMin, 2) + " m²</strong></div></div>" +
+        potencialHtml(run) +
         '<table class="urb-table"><tbody>' +
         "<tr><td>Zona predominante</td><td>" + esc(run.main.code) + "</td></tr>" +
         "<tr><td>Gabarito</td><td>" + v(p.gabarito, "pav.") + (p.altura != null ? " / " + v(p.altura, "m") : "") + "</td></tr>" +
@@ -738,6 +837,56 @@
         '<p class="reg-note">Estimativa preliminar com base na camada e na tabela cadastradas' +
         (run.lei ? " (" + esc(run.lei) + ")" : "") +
         ". Não substitui a consulta de viabilidade da Prefeitura. Calculado em " + C().formatDate(run.date) + ".</p></div>";
+    }
+
+    function potencialHtml(run) {
+      var n = run.net;
+      function m2(x) {
+        return C().fmtNum(x || 0, 2) + " m²";
+      }
+      if (!n) {
+        return (
+          '<div class="reg-area"><div><span>Área do imóvel</span><strong>' + C().fmtArea(run.lotArea) + "</strong></div>" +
+          "<div><span>Projeção máx. (TO)</span><strong>" + m2(run.totals.ocupMax) + "</strong></div>" +
+          "<div><span>Área construída máx. (CA)</span><strong>" + m2(run.totals.construcaoMax) + "</strong></div></div>"
+        );
+      }
+      return (
+        '<table class="urb-pot"><thead><tr><th></th><th>Bruto<small>área total</small></th><th>Líquido<small>sem APP' +
+        (n.setback ? " e com afastamentos" : "") + "</small></th></tr></thead><tbody>" +
+        "<tr><td>Área considerada</td><td>" + m2(run.lotArea) + "</td><td>" + m2(n.netArea) + "</td></tr>" +
+        "<tr><td>Área implantável</td><td>—</td><td>" + m2(n.buildableM2) + "</td></tr>" +
+        "<tr><td>Projeção máx. (TO)</td><td>" + m2(run.totals.ocupMax) + "</td><td><b>" + m2(n.ocupMax) + "</b></td></tr>" +
+        "<tr><td>Área construída máx.</td><td>" + m2(run.totals.construcaoMax) + "</td><td><b>" + m2(n.construcaoMax) + "</b></td></tr>" +
+        "<tr><td>Área permeável mín.</td><td>" + m2(run.totals.permMin) + "</td><td>—</td></tr>" +
+        "</tbody></table>" +
+        '<p class="reg-note">Líquido: desconta a APP' + (n.hasApp ? " (" + m2(n.appM2) + ")" : " (não calculada)") +
+        (n.setback ? ", aplica afastamento de " + C().fmtNum(n.setback, 2) + " m em todo o contorno (o maior recuo da zona, por segurança)" : "") +
+        " e limita a área construída à projeção × gabarito. A área implantável aparece tracejada no mapa.</p>"
+      );
+    }
+
+    var buildableLayer = null;
+    function drawBuildable(geom) {
+      if (buildableLayer && mapApi()) mapApi().map.removeLayer(buildableLayer);
+      buildableLayer = null;
+      if (!geom || !mapApi()) return;
+      buildableLayer = L.geoJSON(geom, {
+        style: { color: "#c2410c", weight: 2, dashArray: "6 5", fillColor: "#fb923c", fillOpacity: 0.18 },
+      }).bindTooltip("Área implantável estimada");
+      buildableLayer.addTo(mapApi().map);
+    }
+
+    /** Camada importada ou, sem ela, a zona informada manualmente cobrindo o imóvel. */
+    function effectiveZoning(per) {
+      if (state.zoning) return state.zoning;
+      var code = getMod().manualZone;
+      if (!code || !per) return null;
+      return {
+        manual: true,
+        zoneField: "zona",
+        fc: { type: "FeatureCollection", features: [{ type: "Feature", properties: { zona: code }, geometry: per.geometry }] },
+      };
     }
 
     function switchMunicipio(munId, persist) {
@@ -766,6 +915,7 @@
       },
       onHide: function () {
         removeLayer();
+        drawBuildable(null);
       },
     };
   }

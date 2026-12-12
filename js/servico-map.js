@@ -59,14 +59,23 @@
       : "<strong>—</strong> · Zoom " + zoom;
   };
 
+  var mouseOnMap = false;
+
+  /** Com o mouse fora do mapa, mostra o centro da vista (e não uma posição antiga). */
   function updateCoords() {
-    coordsControl.update(cursorLatLng.lat, cursorLatLng.lng, map.getZoom());
+    var ll = mouseOnMap ? cursorLatLng : map.getCenter();
+    coordsControl.update(ll.lat, ll.lng, map.getZoom());
   }
 
   map.on("move", updateCoords);
   map.on("zoomend", updateCoords);
   map.on("mousemove", function (e) {
+    mouseOnMap = true;
     cursorLatLng = e.latlng;
+    updateCoords();
+  });
+  map.on("mouseout", function () {
+    mouseOnMap = false;
     updateCoords();
   });
 
